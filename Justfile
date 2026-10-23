@@ -3,7 +3,7 @@ version := 'git~' + shell("git describe --long --always | tr -d '\\n'")
 default: build push deploy
 
 build-caddy ARCH:
-	GOOS=linux GOARCH={{ARCH}} go build \
+	CGO_ENABLED=0 GOOS=linux GOARCH={{ARCH}} go build \
 		-o caddy-{{ARCH}} \
 		-ldflags '-w -s' \
 		-trimpath \
