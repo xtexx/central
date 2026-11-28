@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iTEST Helper
 // @namespace    https://xtexx.eu.org/
-// @version      1.0.7
+// @version      1.0.8
 // @description  Utilities for iTEST
 // @author       xtex
 // @match        *://itestcloud.unipus.cn/*
@@ -438,11 +438,14 @@
 	if (pageType === 'exam-paper') {
 		const copyQuestionBtn = createButton('复制题目', '#1677ff', () => {
 			log('copy questions button clicked');
-			const el = document.querySelector('.itest-ques');
-			if (!el)
+			const els = [...document.querySelectorAll('.itest-ques')];
+			if (els.length == 0)
 				return flashButton(copyQuestionBtn, '未找到.itest-ques', true);
-			const text = el.textContent;
-			log('copy questions', { el, text });
+			const text = els
+				.filter((el) => el.checkVisibility())
+				.map((el) => el.textContent)
+				.join('\n\n');
+			log('copy questions', { els, text });
 			copyText(text).then((success) => {
 				flashButton(
 					copyQuestionBtn,
@@ -466,10 +469,11 @@
 			if (unfocusSwitch.checked) FocusBypass.enable();
 			else FocusBypass.disable();
 		});
-		unfocusSwitchRow.append('拦截切屏检测', unfocusSwitch);
-		FocusBypass.enable();
+		const unfocusText = document.createTextNode('拦截切屏检测');
 
-		body.appendChild(copyQuestionBtn, unfocusSwitchRow);
+		body.append(copyQuestionBtn, unfocusSwitchRow);
+		unfocusSwitchRow.append(unfocusText, unfocusSwitch);
+		FocusBypass.enable();
 	} else if (pageType === 'answer') {
 		const copyAnswerBtn = createButton('复制答案', '#1677ff', () => {
 			let items;
