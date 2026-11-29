@@ -25,8 +25,11 @@
 		]
 	},
 	"AutoloadNamespaces": {
-		"MediaWiki\\SyntaxHighlight\\": "includes/",
-		"MediaWiki\\SyntaxHighlight\\Maintenance\\": "maintenance/"
+		"MediaWiki\\SyntaxHighlight\\": "includes/"
+	},
+	"AutoloadClasses": {
+		"MediaWiki\\SyntaxHighlight\\Maintenance\\UpdateCSS": "maintenance/updateCSS.php",
+		"MediaWiki\\SyntaxHighlight\\Maintenance\\UpdateLexerList": "maintenance/updateLexerList.php"
 	},
 	"TestAutoloadNamespaces": {
 		"MediaWiki\\SyntaxHighlight\\Tests\\": "tests/phpunit/"
@@ -40,14 +43,15 @@
 			"class": "MediaWiki\\SyntaxHighlight\\SyntaxHighlight",
 			"services": [
 				"MainConfig",
-				"MainWANObjectCache"
+				"MainWANObjectCache",
+				"SyntaxHighlight.Pygmentize"
 			]
 		}
 	],
 	"ResourceModules": {
 		"ext.pygments": {
-			"class": "MediaWiki\\SyntaxHighlight\\ResourceLoaderPygmentsModule",
 			"styles": [
+				"pygments.generated.css",
 				"pygments.wrapper.less"
 			]
 		},
@@ -115,6 +119,7 @@
 		"main": {
 			"class": "MediaWiki\\SyntaxHighlight\\Hooks",
 			"services": [
+				"SyntaxHighlight.Pygmentize",
 				"SyntaxHighlight.SyntaxHighlight"
 			]
 		}
