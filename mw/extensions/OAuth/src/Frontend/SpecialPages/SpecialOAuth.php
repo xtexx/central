@@ -57,7 +57,7 @@ use Wikimedia\NormalizedException\INormalizedException;
 /**
  * Page that handles OAuth consumer authorization and token exchange
  */
-class SpecialMWOAuth extends UnlistedSpecialPage {
+class SpecialOAuth extends UnlistedSpecialPage {
 	protected readonly LoggerInterface $logger;
 
 	/** @var int Defaults to OAuth1 */
@@ -622,8 +622,8 @@ class SpecialMWOAuth extends UnlistedSpecialPage {
 			$grants = $this->getRequestedGrants( $cmrAc );
 		}
 
-		$grantsText = $this->grantsLocalization->getGrantsWikiText( $grants, $this->getLanguage() );
-		if ( $grantsText === "\n" ) {
+		$grantsWikitext = trim( $this->grantsLocalization->getGrantsWikiText( $grants, $this->getLanguage() ) );
+		if ( $grantsWikitext === '' ) {
 			if ( in_array( 'mwoauth-authonlyprivate', $cmrAc->getGrants(), true ) ) {
 				$msgKey .= '-privateinfo';
 				if ( !$this->useRealNames() ) {
@@ -638,7 +638,7 @@ class SpecialMWOAuth extends UnlistedSpecialPage {
 				$msgKey .= '-nogrants';
 			}
 		} else {
-			$params[] = $grantsText;
+			$params[] = $grantsWikitext;
 		}
 		$form->addHeaderHtml( $this->msg( $msgKey, $params )->parseAsBlock() );
 		$form->addHeaderHtml( $this->msg( 'mwoauth-form-legal' )->text() );
@@ -662,13 +662,10 @@ class SpecialMWOAuth extends UnlistedSpecialPage {
 			'framed' => false,
 		] );
 
-		if ( $this->getRequest()->getRawVal( 'display' ) !== 'popup' ) {
-			// If not in popup mode, duplicate the "Privacy policy" link from the site footer for
-			// easy access, as the overlaid dialog would cover it. In popup mode, the site footer
-			// with the link is easily accessible below the form, so don't duplicate it.
-			// This should be replaced with the app's own privacy policy link eventually (T64686).
-			$form->addFooterHtml( $this->makePrivacyLink() );
-		}
+		// Duplicate the "Privacy policy" link from the site footer, as the overlaid dialog
+		// would cover it. In popup mode there is no dialog, but there is no site footer either.
+		// This should be replaced with the app's own privacy policy link eventually (T64686).
+		$form->addFooterHtml( $this->makePrivacyLink() );
 
 		$out = $this->getOutput();
 		$out->enableOOUI();
@@ -732,38 +729,19 @@ class SpecialMWOAuth extends UnlistedSpecialPage {
 	}
 
 	private function redirectToREST( array $queryAppend = [] ) {
-		$redirectParams = [
-			'returnto' => $this->getRequest()->getText(
-				'returnto', $this->getRequest()->getText( 'returnto' )
-			),
-			'returntoquery' => wfCgiToArray(
-				$this->getRequest()->getText(
-					'returntoquery', $this->getRequest()->getText( 'returntoquery' )
-				)
-			)
-		];
-
-		$expanded = $this->urlUtils->expand( $redirectParams['returnto'] );
-		if ( !$expanded ) {
-			return;
-		}
-
-		// Redirect only to a returnto that stays on this wiki, to stop an open redirect.
-		$localRoot = $this->urlUtils->expand( '/' );
-		if ( $localRoot === null || !str_starts_with( $expanded, $localRoot ) ) {
-			return;
-		}
-
 		$returnToQuery = array_merge(
-			$redirectParams['returntoquery'],
+			wfCgiToArray( $this->getRequest()->getText( 'returntoquery' ) ),
 			$queryAppend
 		);
-		$returnToQuery = wfArrayToCgi( $returnToQuery );
+		$redirectUrl = wfAppendQuery(
+			wfScript( 'rest' ) . '/oauth2/authorize',
+			$returnToQuery
+		);
 
 		$output = $this->getOutput();
 		$output->disable();
 		$output->getRequest()->response()->header(
-			"Location: $expanded?$returnToQuery"
+			'Location: ' . $redirectUrl
 		);
 	}
 
@@ -798,11 +776,6 @@ class SpecialMWOAuth extends UnlistedSpecialPage {
 					'name' => 'scope',
 					'type' => 'hidden',
 					'default' => $this->getRequest()->getText( 'scope' )
-				],
-				'returnto' => [
-					'name' => 'returnto',
-					'type'    => 'hidden',
-					'default' => $this->getRequest()->getText( 'returnto' )
 				],
 				'returntoquery' => [
 					'name'    => 'returntoquery',

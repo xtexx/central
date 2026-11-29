@@ -30,7 +30,6 @@ use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
 use MediaWiki\Utils\MWRestrictions;
-use MediaWiki\Utils\UrlUtils;
 use MediaWiki\WikiMap\WikiMap;
 use OOUI\HtmlSnippet;
 use stdClass;
@@ -40,7 +39,7 @@ use Wikimedia\Rdbms\IReadableDatabase;
  * Special page for listing the queue of consumer requests and managing
  * their approval/rejection and also for listing approved/disabled consumers
  */
-class SpecialMWOAuthManageConsumers extends SpecialPage {
+class SpecialOAuthManageConsumers extends SpecialPage {
 	/** @var bool|int An Consumer::STAGE_* constant on queue/list subpages, false otherwise */
 	protected $stage = false;
 	/** @var string A stage key from Consumer::$stageNames */
@@ -69,7 +68,6 @@ class SpecialMWOAuthManageConsumers extends SpecialPage {
 	public function __construct(
 		private readonly GrantsLocalization $grantsLocalization,
 		private readonly PermissionManager $permissionManager,
-		private readonly UrlUtils $urlUtils,
 	) {
 		parent::__construct( 'OAuthManageConsumers' );
 	}
@@ -379,8 +377,9 @@ class SpecialMWOAuthManageConsumers extends SpecialPage {
 	 * @return array
 	 */
 	protected function getInfoTableOptions( $cmrAc ) {
+		$cmr = $cmrAc->getDAO();
 		$owner = $cmrAc->getUserName();
-		$lang = $this->getLanguage();
+		$out = $this->getOutput();
 
 		$link = $this->getLinkRenderer()->makeKnownLink(
 			$title = SpecialPage::getTitleFor( 'OAuthListConsumers' ),
@@ -390,17 +389,27 @@ class SpecialMWOAuthManageConsumers extends SpecialPage {
 		);
 		$ownerLink = $cmrAc->escapeForHtml( $owner ) . ' ' .
 			$this->msg( 'parentheses' )->rawParams( $link )->escaped();
-		$ownerOnly = $cmrAc->getDAO()->getOwnerOnly();
+		$ownerOnly = $cmr->getOwnerOnly();
+		$clientCredentials = $cmr instanceof ClientEntity && $cmr->usesClientCredentialsOnly();
 		$restrictions = $cmrAc->getRestrictions();
+
+		$grants = $cmrAc->getGrants();
+		if ( $grants === [ 'mwoauth-authonly' ] || $grants === [ 'mwoauth-authonlyprivate' ] ) {
+			$grantsWikitext = $this->msg( 'grant-' . $grants[0] )->plain();
+		} elseif ( $grants === [ 'basic' ] ) {
+			$grantsWikitext = $this->msg( 'mwoauthlistconsumers-basicgrantsonly' )->plain();
+		} else {
+			$grantsWikitext = trim( $this->grantsLocalization->getGrantsWikiText( $grants, $this->getLanguage() ) );
+		}
 
 		$options = [
 			// Messages: mwoauth-consumer-stage-proposed, mwoauth-consumer-stage-rejected,
 			// mwoauth-consumer-stage-expired, mwoauth-consumer-stage-approved,
 			// mwoauth-consumer-stage-disabled
-			'mwoauth-consumer-stage' => $cmrAc->getDeleted()
+			'mwoauth-consumer-stage' => $cmr->getDeleted()
 				? $this->msg( 'mwoauth-consumer-stage-suppressed' )
 				: $this->msg( 'mwoauth-consumer-stage-' .
-					Consumer::$stageNames[$cmrAc->getStage()] ),
+					Consumer::$stageNames[$cmr->getStage()] ),
 			'mwoauth-consumer-key' => $cmrAc->getConsumerKey(),
 			'mwoauth-consumer-name' => new HtmlSnippet( $cmrAc->get( 'name', function ( $s ) {
 				$link = $this->getLinkRenderer()->makeKnownLink(
@@ -420,25 +429,20 @@ class SpecialMWOAuthManageConsumers extends SpecialPage {
 			'mwoauth-consumer-description' => $cmrAc->getDescription(),
 			'mwoauth-consumer-owner-only-label' => $ownerOnly ?
 				$this->msg( 'mwoauth-consumer-owner-only', $owner ) : null,
-			'mwoauth-consumer-callbackurl' => $ownerOnly ?
+			'mwoauth-consumer-callbackurl' => ( $ownerOnly || $clientCredentials ) ?
 				null : $this->formatCallbackUrl( $cmrAc ),
-			'mwoauth-consumer-callbackisprefix' => $ownerOnly ?
+			'mwoauth-consumer-callbackisprefix' => ( $ownerOnly || $clientCredentials ) ?
 				null : ( $cmrAc->getCallbackIsPrefix() ?
 					$this->msg( 'htmlform-yes' ) : $this->msg( 'htmlform-no' ) ),
-			'mwoauth-consumer-grantsneeded' => $cmrAc->get( 'grants',
-				function ( $grants ) use ( $lang ) {
-					return $lang->semicolonList( $this->grantsLocalization->getGrantDescriptions( $grants, $lang ) );
-				} ),
+			'mwoauth-consumer-grantsneeded' => new HtmlSnippet( $out->parseInlineAsInterface( $grantsWikitext ) ),
 			'mwoauth-consumer-email' => $cmrAc->getEmail(),
 			'mwoauth-consumer-wiki' => $cmrAc->getWiki()
 		];
 
 		// Add OAuth2 specific parameters
-		if ( $cmrAc->getOAuthVersion() === Consumer::OAUTH_VERSION_2 ) {
-			/** @var ClientEntity $consumer */
-			$consumer = $cmrAc->getDAO();
+		if ( $cmr instanceof ClientEntity ) {
 			$options += [
-				'mwoauth-oauth2-is-confidential' => $consumer->isConfidential() ?
+				'mwoauth-oauth2-is-confidential' => $cmr->isConfidential() ?
 					$this->msg( 'htmlform-yes' ) : $this->msg( 'htmlform-no' ),
 				'mwoauth-oauth2-granttypes' => implode( ', ', array_map( function ( $grant ) {
 					$map = [
@@ -447,7 +451,7 @@ class SpecialMWOAuthManageConsumers extends SpecialPage {
 						ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS => 'mwoauth-oauth2-granttype-client-credentials'
 					];
 					return isset( $map[$grant] ) ? $this->msg( $map[$grant] ) : '';
-				}, $consumer->getAllowedGrants() ) )
+				}, $cmr->getAllowedGrants() ) )
 			];
 		}
 
