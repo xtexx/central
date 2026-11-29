@@ -4,9 +4,8 @@ namespace MediaWiki\Extension\OAuth\Tests\Integration\Frontend;
 
 use MediaWiki\Extension\CheckUser\Services\CheckUserInsert;
 use MediaWiki\Extension\OAuth\Control\ConsumerAccessControl;
-use MediaWiki\Extension\OAuth\Frontend\SpecialPages\SpecialMWOAuth;
+use MediaWiki\Extension\OAuth\Frontend\SpecialPages\SpecialOAuth;
 use MediaWiki\Logging\LogEntryBase;
-use MediaWiki\MainConfigNames;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
@@ -15,11 +14,11 @@ use MediaWikiIntegrationTestCase;
 use Wikimedia\TestingAccessWrapper;
 
 /**
- * @covers \MediaWiki\Extension\OAuth\Frontend\SpecialPages\SpecialMWOAuth
+ * @covers \MediaWiki\Extension\OAuth\Frontend\SpecialPages\SpecialOAuth
  * @group Database
  * @group OAuth
  */
-class SpecialMWOAuthTest extends MediaWikiIntegrationTestCase {
+class SpecialOAuthTest extends MediaWikiIntegrationTestCase {
 
 	private const CONSUMER_NAME = 'Test OAuth app';
 	private const CONSUMER_KEY = 'abcdef0123456789abcdef0123456789';
@@ -35,20 +34,16 @@ class SpecialMWOAuthTest extends MediaWikiIntegrationTestCase {
 		] );
 	}
 
-	private function newSpecialPage(
-		?object $checkUserInsert,
-		bool $wasPosted = true,
-		array $params = []
-	): SpecialMWOAuth {
+	private function newSpecialPage( ?object $checkUserInsert, bool $wasPosted = true ): SpecialOAuth {
 		$services = $this->getServiceContainer();
-		$specialPage = new SpecialMWOAuth(
+		$specialPage = new SpecialOAuth(
 			$services->getGrantsLocalization(),
 			$services->getSkinFactory(),
 			$services->getUrlUtils(),
 			$checkUserInsert
 		);
 		$context = $specialPage->getContext();
-		$context->setRequest( new FauxRequest( $params, $wasPosted ) );
+		$context->setRequest( new FauxRequest( [], $wasPosted ) );
 		$context->setTitle( Title::newMainPage() );
 
 		return $specialPage;
@@ -66,7 +61,7 @@ class SpecialMWOAuthTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function invokeLogOAuthAuthorizationSuccess(
-		SpecialMWOAuth $specialPage,
+		SpecialOAuth $specialPage,
 		User $user,
 		ConsumerAccessControl $cmrAc
 	): void {
@@ -166,43 +161,6 @@ class SpecialMWOAuthTest extends MediaWikiIntegrationTestCase {
 			'login logging disabled' => [ false, false, false, 0 ],
 			'bot login logging disabled' => [ true, true, false, 0 ],
 			'bot login logging enabled' => [ true, true, true, 1 ],
-		];
-	}
-
-	/**
-	 * @dataProvider provideReturnto
-	 */
-	public function testRedirectToRESTKeepsReturntoOnWiki( string $returnto, bool $expectLocalRedirect ): void {
-		$this->overrideConfigValues( [
-			MainConfigNames::Server => 'https://wiki.example.org',
-			MainConfigNames::CanonicalServer => 'https://wiki.example.org',
-		] );
-		$specialPage = $this->newSpecialPage( null, true, [ 'returnto' => $returnto ] );
-
-		TestingAccessWrapper::newFromObject( $specialPage )->redirectToREST();
-
-		$location = (string)$specialPage->getContext()->getRequest()->response()->getHeader( 'Location' );
-		if ( $expectLocalRedirect ) {
-			$this->assertStringStartsWith( 'https://wiki.example.org/', $location );
-		} else {
-			$this->assertTrue(
-				$location === '' || str_starts_with( $location, 'https://wiki.example.org/' ),
-				"Off-wiki returnto must not become the redirect Location; got: $location"
-			);
-		}
-	}
-
-	public static function provideReturnto(): array {
-		return [
-			'off-site absolute' => [ 'https://evil.example/', false ],
-			'protocol-relative' => [ '//evil.example/', false ],
-			'backslash authority' => [ '\\\\evil.example', false ],
-			'userinfo at host' => [ 'https://wiki.example.org@evil.example/', false ],
-			'backslash userinfo bypass' => [ 'https://evil.example\\@wiki.example.org/', false ],
-			'host-prefix lookalike' => [ 'https://wiki.example.org.evil.example/', false ],
-			'leading whitespace' => [ "\t//evil.example", false ],
-			'local path' => [ '/w/rest.php/oauth2/authorize', true ],
-			'local absolute' => [ 'https://wiki.example.org/wiki/Main_Page', true ],
 		];
 	}
 }

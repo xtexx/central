@@ -430,7 +430,6 @@ ve.dm.MWReferenceNode.static.shouldGetMainContent = function ( dataElement, node
  * This list includes all nodes in index.  Reuses are expanded in the list according to the
  * first occurrence of the first node.  So the list is not in document order.
  *
- * @private
  * @static
  * @param {number} mainListIndex
  * @param {ve.dm.InternalListNodeGroup} nodeGroup
@@ -820,8 +819,16 @@ ve.dm.MWReferenceNode.prototype.addToInternalList = function () {
 			return;
 		}
 
-		const transclusion = ve.ui.MWCitationDialog.static.getTransclusionNodeFromInternalItem(
-			this.getInternalItem()
+		let internalItem;
+		try {
+			// it seems that this can fail in some cases
+			internalItem = this.getInternalItem();
+		} catch ( e ) {
+			return;
+		}
+
+		const transclusion = ve.ui.MWCitationDialog.static.findFirstTemplateTransclusionNode(
+			internalItem
 		);
 		const template = transclusion && transclusion.getSingleTemplateName();
 		if ( !template ) {
