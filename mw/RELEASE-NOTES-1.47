@@ -12,6 +12,36 @@ THIS IS NOT A RELEASE YET
 MediaWiki 1.47 is a pre-release testing branch, and is not recommended
 for use in production.
 
+=== Changes since MediaWiki 1.47.0-rc.0 ===
+Security patches and routine maintenance patches have been backported
+from the master branch.
+
+Specific release notes added since rc.0:
+* Updated composer/semver from 3.4.4 to 3.5.2.
+* Updated justinrainbow/json-schema from 5.3.4 to 6.14.0.
+* SamplingStatsdClient, deprecated since 1.43, has been removed.
+* StatsdAwareInterface, deprecated since 1.45, has been removed.
+* MediaWikiServices::getStatsdDataFactory() and
+  StatsFactory::withStatsdDataFactory(), deprecated since 1.45,
+  have been removed.
+* MediaWikiServices::getPerDbNameStatsdDataFactory(), deprecated since 1.44,
+  has been removed. Use StatsFactory with wiki ID from
+  WikiMap::getCurrentWikiId() as label instead.
+* TextSlotDiffRenderer::setStatsdDataFactory(), deprecated since 1.43,
+  has been removed.
+* CacheDependency is not stable to extend anymore, as the list of possible
+  subclasses is needed during unserialization, and no known extension
+  extended it.
+* LCStore::set() and other ways to set data in the localization cache
+  (notably the LocalisationCacheRecache and LocalisationCacheRecache hooks)
+  are restricted to JSON-compatible values plus CacheDependency subclasses.
+  Setting other values never did anything useful, and no known extension
+  did so.
+* The web2017-polyfills module has been deprecated and is now a no-op (T443153).
+* JsonLocalizer::localizeValue() is deprecated and emits deprecation warnings.
+  Use JsonLocalizer::localizeJson() or JsonLocalizer::getFormattedMessage()
+  instead.
+
 == Upgrading notes for 1.47 ==
 Don't forget to always back up your database before upgrading!
 
@@ -120,6 +150,8 @@ For notes on 1.46.x and older releases, see HISTORY.
   longer read or write to the MediaWiki session store. If you access $_SESSION
   this will call the PHP built-in session handler (e.g. local tmp files).
   It is recommended to turn this off in php.ini to prevent misuse (T434399).
+* $wgForcedRawSMaxage has been removed. The caching of canonical action=raw
+  URLs is now controlled by $wgCdnMaxAge.
 
 === New user-facing features in 1.47 ===
 
@@ -271,8 +303,8 @@ For notes on 1.46.x and older releases, see HISTORY.
 
 ==== New external libraries ====
 
-* Added symfony/mailer at 7.4.22.
-* Added symfony/mime at 7.4.22.
+* Added symfony/mailer at 7.4.24.
+* Added symfony/mime at 7.4.24.
 * Added symfony/polyfill-php86 at 1.43.0.
 
 ===== New development-only external libraries =====
@@ -284,8 +316,9 @@ For notes on 1.46.x and older releases, see HISTORY.
 
 * Updated codex, codex-design-tokens and codex-icons
   from v2.5.1 to v2.7.0.
-* Updated composer/semver from 3.4.4 to 3.5.1.
+* Updated composer/semver from 3.4.4 to 3.5.2.
 * Updated guzzlehttp/guzzle from 7.12.3 to 7.15.5.
+* Updated justinrainbow/json-schema from 5.3.4 to 6.14.0.
 * Updated mck89/peast from 1.17.5 to 1.18.0.
 * Updated monolog/monolog from 2.11.0 to 3.12.0.
 * Updated OOUI from v0.53.2 to v0.54.2
@@ -293,8 +326,8 @@ For notes on 1.46.x and older releases, see HISTORY.
 * Updated pinia from 2.0.16 to 3.0.4.
 * Updated psr/log from 1.1.4 to 3.0.2.
 * Updated symfony/polyfill-php84 from 1.36.0 to 1.43.0.
-* Updated symfony/polyfill-php85 from 1.36.0 to 1.43.0.
-* Updated symfony/yaml from 7.4.6 to 7.4.23.
+* Updated symfony/polyfill-php85 from 1.36.0 to 1.44.0.
+* Updated symfony/yaml from 7.4.6 to 7.4.24.
 * Updated wikimedia/cldr-plural-rule-parser from 3.0.1 to 3.0.2.
 * Updated wikimedia/codex (Codex PHP) from 0.7.1 to 0.8.0.
 * Updated wikimedia/cssjanus from 2.3.0 to 2.3.1.
@@ -591,6 +624,14 @@ For notes on 1.46.x and older releases, see HISTORY.
   WikiMap::getCurrentWikiId() as label instead.
 * TextSlotDiffRenderer::setStatsdDataFactory(), deprecated since 1.43,
   has been removed.
+* CacheDependency is not stable to extend anymore, as the list of possible
+  subclasses is needed during unserialization, and no known extension
+  extended it.
+* LCStore::set() and other ways to set data in the localization cache
+  (notably the LocalisationCacheRecache and LocalisationCacheRecache hooks)
+  are restricted to JSON-compatible values plus CacheDependency subclasses.
+  Setting other values never did anything useful, and no known extension
+  did so.
 
 === Deprecations in 1.47 ===
 
