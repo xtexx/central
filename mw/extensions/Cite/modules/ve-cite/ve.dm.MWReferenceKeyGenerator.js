@@ -96,11 +96,32 @@ ve.dm.MWReferenceKeyGenerator = {
 	 *
 	 * @param {string|undefined} prefix
 	 * @param {ve.dm.Document} doc
-	 * @param {string} listIndex
+	 * @param {number} listIndex
 	 */
 	setStoredAutonamePrefix: function ( prefix, doc, listIndex ) {
 		const storageKey = 'autonamePrefix-' + listIndex;
 		doc.setStorage( storageKey, prefix );
+	},
+
+	/**
+	 * Test if we need to create an autoname prefix
+	 *
+	 * @param {string} mainListKey
+	 * @param {number} mainListIndex
+	 * @param {ve.dm.InternalListNodeGroup} nodeGroup
+	 * @return {boolean}
+	 */
+	isPrefixNameNeeded: function ( mainListKey, mainListIndex, nodeGroup ) {
+		if ( ve.dm.MWReferenceKeyGenerator.isLiteralListKey( mainListKey ) ) {
+			return false;
+		}
+
+		const mainReuses = ve.dm.MWReferenceNode.static.getRefsWithSameMain(
+			mainListIndex,
+			nodeGroup
+		);
+
+		return mainReuses && mainReuses.length > 1;
 	},
 
 	/**
