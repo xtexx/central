@@ -13,6 +13,8 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Permissions\PermissionManager;
+use MediaWiki\Skin\SkinMustache;
+use MediaWiki\Skin\SkinTemplate;
 use MediaWiki\Skins\Citizen\Components\CitizenAsidePanelDeclared;
 use MediaWiki\Skins\Citizen\Components\CitizenAsidePanelLastModified;
 use MediaWiki\Skins\Citizen\Components\CitizenAsidePanelTableOfContents;
@@ -29,14 +31,13 @@ use MediaWiki\Skins\Citizen\Components\CitizenComponentUserInfo;
 use MediaWiki\Skins\Citizen\Menu\NavigationMenuTransformer;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\TempUser\TempUserConfig;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\Utils\UrlUtils;
 use MobileContext;
-use SkinMustache;
-use SkinTemplate;
 
 /**
  * Skin subclass for Citizen
@@ -44,17 +45,10 @@ use SkinTemplate;
  */
 class SkinCitizen extends SkinMustache {
 
-	private const CLIENTPREFS_THEME_MAP = [
-		'auto' => 'os',
-		'light' => 'day',
-		'dark' => 'night'
-	];
-
 	private const DEFAULT_CLIENT_PREFS = [
 		'skin-theme' => 'os',
 		'citizen-feature-autohide-navigation' => '1',
 		'citizen-feature-image-dimming' => '0',
-		'citizen-feature-pure-black' => '0',
 		'citizen-feature-custom-font-size' => 'standard',
 		'citizen-feature-custom-width' => 'standard',
 		'citizen-feature-performance-mode' => '1',
@@ -96,6 +90,7 @@ class SkinCitizen extends SkinMustache {
 		private readonly UrlUtils $urlUtils,
 		private readonly TempUserConfig $tempUserConfig,
 		private readonly SpecialPageFactory $specialPageFactory,
+		private readonly UserRegistrationLookup $userRegistrationLookup,
 		// @phan-suppress-next-line PhanUndeclaredTypeParameter,PhanUndeclaredTypeProperty
 		private readonly ?MobileContext $mfContext,
 		array $options = []
@@ -131,30 +126,8 @@ class SkinCitizen extends SkinMustache {
 		$classes = [];
 
 		// Default client preferences: on-wiki JSON defaults override the
-		// built-in values; the deprecated $wgCitizenThemeDefault sits
-		// between them for skin-theme only.
+		// built-in values.
 		$defaults = self::DEFAULT_CLIENT_PREFS;
-
-		// citizen-v4-remove — $wgCitizenThemeDefault is deprecated in
-		// favor of the skin-theme `default` in
-		// MediaWiki:Citizen-preferences.json. At the 4.0 flip delete this
-		// block, CLIENTPREFS_THEME_MAP, the ThemeDefault entry in
-		// skin.json and its section in docs/src/config/index.md. Nothing
-		// else needs adding: the `skin-theme` entry in
-		// DEFAULT_CLIENT_PREFS keeps serving the terminal fallback once
-		// this block is gone, matching init.js's `|| 'os'`.
-		$theme = $config->get( 'CitizenThemeDefault' );
-		if ( isset( self::CLIENTPREFS_THEME_MAP[$theme] ) ) {
-			$defaults['skin-theme'] = self::CLIENTPREFS_THEME_MAP[$theme];
-		} elseif ( is_string( $theme ) && preg_match( '/^[a-zA-Z0-9]+$/', $theme ) === 1 ) {
-			// Theme values outside the legacy vocabulary — 'black' or a
-			// wiki-defined theme — map straight to their clientpref class.
-			// The charset mirrors the clientprefs value validation in
-			// MediaWiki core (isValidFeatureValue in mediawiki.user.js);
-			// keep the two in sync.
-			$defaults['skin-theme'] = $theme;
-		}
-
 		foreach ( $this->getOnWikiDefaults() as $feature => $value ) {
 			$defaults[$feature] = $value;
 		}
@@ -221,7 +194,7 @@ class SkinCitizen extends SkinMustache {
 	 */
 	public function getTemplateData(): array {
 		$parentData = parent::getTemplateData();
-		self::polyfillFooterPortlets( $parentData );
+		self::normalizeFooterPortlets( $parentData );
 
 		$config = $this->getConfig();
 		$localizer = $this->getContext();
@@ -268,6 +241,7 @@ class SkinCitizen extends SkinMustache {
 				$this->userFactory,
 				$this->genderCache,
 				$this->userIdentityLookup,
+				$this->userRegistrationLookup,
 				$this->languageConverterFactory,
 				$lang,
 				$localizer,
@@ -309,6 +283,7 @@ class SkinCitizen extends SkinMustache {
 				$lang,
 				$localizer,
 				$user,
+				$this->userRegistrationLookup,
 				$this->tempUserConfig,
 				$parentData['data-portlets']['data-user-page']
 			),
@@ -484,10 +459,7 @@ class SkinCitizen extends SkinMustache {
 	 * view falls through to the WAN cache. Web edits invalidate promptly;
 	 * an edit made from the CLI reaches php-fpm workers on the next local
 	 * server cache cycle (or a restart). Never OnWikiJsonReader here: it
-	 * reads the latest revision from the database every time. The service
-	 * is resolved from the container and the class is never named because
-	 * it cannot be type-hinted portably: MW 1.43 has a global MessageCache
-	 * class, later versions namespace it.
+	 * reads the latest revision from the database every time.
 	 *
 	 * @param string $pageName Title text under the MediaWiki namespace
 	 * @return ?array Null when the page is missing, empty or not a JSON object
@@ -521,7 +493,11 @@ class SkinCitizen extends SkinMustache {
 	 * you can't nest <a> elements in <a> elements
 	 */
 	private static function prepareStickyHeaderTagline( string $tagline ): string {
-		return preg_replace( '/<a\s+href="([^"]+)"[^>]*>(.*?)<\/a>/', '<span>$2</span>', $tagline ) ?? $tagline;
+		return preg_replace(
+			[ '/<a\b[^>]*>/i', '/<\/a\s*>/i' ],
+			[ '<span>', '</span>' ],
+			$tagline
+		) ?? $tagline;
 	}
 
 	/**
@@ -580,12 +556,9 @@ class SkinCitizen extends SkinMustache {
 	 * Normalize a footer menu data array to the canonical Citizen shape that
 	 * Footer.mustache consumes.
 	 *
-	 * Different sources of footer menu data carry slightly different outer
-	 * fields — SkinComponentFooter::formatFooterDataForCurrentSpec strips
-	 * 'class' and injects 'className', whereas raw portlet output (from
-	 * SkinComponentMenu via getPortletData) keeps 'class' and never sets
-	 * 'className'. This helper standardises on Citizen's expected shape so
-	 * the template can render either source identically.
+	 * Portlet output (SkinComponentMenu via getPortletData) carries the
+	 * portlet's own id and 'class' and never sets 'className'; the template
+	 * wants the footer's DOM id and a 'className' instead.
 	 *
 	 * @param array $data Source menu data (must include 'array-items' to be usable)
 	 * @param bool $isIcons True for footer-icons (toggles 'noprint' className)
@@ -601,52 +574,30 @@ class SkinCitizen extends SkinMustache {
 	}
 
 	/**
-	 * Populate $parentData['data-portlets']['data-footer-{places,info,icons}']
-	 * so Citizen's templates can consume the modern portlet location on every
-	 * supported MW version.
-	 *
-	 * Either-or strategy: if the portlet bucket already carries items
-	 * (canonical source on MW 1.47+), keep it but normalize its shape.
-	 * Otherwise, build it from the legacy $parentData['data-footer'].*
-	 * slice (canonical source on MW 1.43–1.46). When both are empty, the
-	 * key is set to [] so Mustache skips the empty <nav> render.
-	 *
-	 * Trade-off: on MW 1.43–1.46, an extension that uses
-	 * SkinTemplateNavigation::Universal directly with a footer-* key would
-	 * populate only the portlet bucket, and this strategy would then NOT
-	 * fall back to the legacy bucket — so the built-in privacy/about/
-	 * disclaimer links would be dropped. This is accepted as a rare edge
-	 * case (the MW manual documents that the new hook "only applies to
-	 * modern skins using that menu"). T426358 forward-compat for MW 1.47
-	 * is the primary scope.
+	 * Normalize $parentData['data-portlets']['data-footer-{places,info,icons}']
+	 * for Citizen's footer templates. Citizen declares the footer menus in its
+	 * skin options, so core fills these portlets and skips the separate
+	 * data-footer component. An empty menu becomes [] so Mustache skips its
+	 * <nav>.
 	 *
 	 * @param array &$parentData The full parent template data array
 	 */
-	private static function polyfillFooterPortlets( array &$parentData ): void {
+	private static function normalizeFooterPortlets( array &$parentData ): void {
 		if ( !isset( $parentData['data-portlets'] ) || !is_array( $parentData['data-portlets'] ) ) {
 			$parentData['data-portlets'] = [];
 		}
 
-		$pairs = [
-			[ 'data-footer-places', 'data-places', false, 'footer-places' ],
-			[ 'data-footer-info', 'data-info', false, 'footer-info' ],
-			[ 'data-footer-icons', 'data-icons', true, 'footer-icons' ],
+		$menus = [
+			[ 'data-footer-places', false, 'footer-places' ],
+			[ 'data-footer-info', false, 'footer-info' ],
+			[ 'data-footer-icons', true, 'footer-icons' ],
 		];
 
-		foreach ( $pairs as [ $portletKey, $legacyKey, $isIcons, $id ] ) {
+		foreach ( $menus as [ $portletKey, $isIcons, $id ] ) {
 			$portlet = $parentData['data-portlets'][ $portletKey ] ?? null;
-			$legacy = $parentData['data-footer'][ $legacyKey ] ?? null;
-
-			if ( !empty( $portlet['array-items'] ) ) {
-				$source = $portlet;
-			} elseif ( !empty( $legacy['array-items'] ) ) {
-				$source = $legacy;
-			} else {
-				$parentData['data-portlets'][ $portletKey ] = [];
-				continue;
-			}
-
-			$parentData['data-portlets'][ $portletKey ] = self::normalizeFooterMenu( $source, $isIcons, $id );
+			$parentData['data-portlets'][ $portletKey ] = empty( $portlet['array-items'] )
+				? []
+				: self::normalizeFooterMenu( $portlet, $isIcons, $id );
 		}
 	}
 

@@ -7,15 +7,16 @@ namespace MediaWiki\Skins\Citizen\Components;
 use MediaWiki\Cache\GenderCache;
 use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
+use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Languages\LanguageConverterFactory;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Skin\SkinComponentUtils;
 use MediaWiki\Title\Title;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\Utils\MWTimestamp;
-use MessageLocalizer;
 use Wikimedia\IPUtils;
 
 /**
@@ -28,6 +29,7 @@ class CitizenComponentPageHeading implements CitizenComponent {
 		private readonly UserFactory $userFactory,
 		private readonly GenderCache $genderCache,
 		private readonly UserIdentityLookup $userIdentityLookup,
+		private readonly UserRegistrationLookup $userRegistrationLookup,
 		private readonly LanguageConverterFactory $languageConverterFactory,
 		private readonly Language $lang,
 		private readonly MessageLocalizer $localizer,
@@ -145,7 +147,7 @@ class CitizenComponentPageHeading implements CitizenComponent {
 	 * @return string
 	 */
 	private function buildRegistrationDateTagline( User $user ): string {
-		$regDate = $user->getRegistration();
+		$regDate = $this->userRegistrationLookup->getRegistration( $user );
 		if ( !is_string( $regDate ) ) {
 			return '';
 		}
@@ -182,7 +184,7 @@ class CitizenComponentPageHeading implements CitizenComponent {
 
 		// Look for the </span> or </h1> to ensure that it is the last parenthesis of the title
 		// </h1> occurs when the title is a displaytitle
-		$pattern = '/\s?(\p{Ps}.+\p{Pe})<\/(span|h1)>/';
+		$pattern = '/\s?(\p{Ps}(?:[^\p{Ps}\p{Pe}]++|(?1))*+\p{Pe})<\/(span|h1)>/u';
 		$replacement = ' <span class="mw-page-title-parenthesis">$1</span></$2>';
 
 		return preg_replace( $pattern, $replacement, $this->titleData );

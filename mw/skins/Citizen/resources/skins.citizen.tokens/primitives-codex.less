@@ -1,5 +1,5 @@
 /**
- * Codex primitive color palette — new pipeline
+ * Codex primitive color palette
  *
  * Theme-invariant. Covers every ramp/stop in any Codex version Citizen
  * targets (1.14.0 → 2.5.1); ships the latest (v2.5.1) value when stops
@@ -11,7 +11,7 @@
  *
  * Source: https://github.com/wikimedia/design-codex/blob/v2.5.1/packages/codex-design-tokens/src/themes/wikimedia-ui.json
  */
-.new-primitives-codex-decls() {
+.tokens-primitives-codex-decls() {
 	// ----- Achromatic -----
 	--color-white: #fff;
 	--color-black: #000;
@@ -161,8 +161,8 @@
 	--color-maroon-1000: oklch( 16% 0.03 23 );
 }
 
-.new-primitives-codex() {
-	:where( :root.citizen-v4 ) {
-		.new-primitives-codex-decls();
+.tokens-primitives-codex() {
+	:where( :root ) {
+		.tokens-primitives-codex-decls();
 	}
 }

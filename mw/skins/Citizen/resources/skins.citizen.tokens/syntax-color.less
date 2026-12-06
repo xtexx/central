@@ -5,7 +5,7 @@
  * inside light-dark() resolve to literal hex at compile time, then
  * the browser picks one at use time.
  */
-.new-syntax-color-decls() {
+.tokens-syntax-color-decls() {
 	--color-syntax-red: light-dark( @color-syntax-red, @color-syntax-red-dark );
 	--color-syntax-orange: light-dark( @color-syntax-orange, @color-syntax-orange-dark );
 	--color-syntax-yellow: light-dark( @color-syntax-yellow, @color-syntax-yellow-dark );
@@ -18,13 +18,10 @@
 	--color-syntax-pink: light-dark( @color-syntax-pink, @color-syntax-pink-dark );
 	--color-syntax-violet: light-dark( @color-syntax-violet, @color-syntax-violet-dark );
 	--color-syntax-gray: light-dark( @color-syntax-gray, @color-syntax-gray-dark );
-	// Deprecated alias — `grey` was the original spelling. Kept so wiki
-	// CSS written against it keeps working; drop at the next major.
-	--color-syntax-grey: var( --color-syntax-gray );
 }
 
-.new-syntax-color() {
-	:where( :root.citizen-v4 ) {
-		.new-syntax-color-decls();
+.tokens-syntax-color() {
+	:where( :root ) {
+		.tokens-syntax-color-decls();
 	}
 }

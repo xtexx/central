@@ -20,7 +20,7 @@ The panel is lazy-loaded, so it doesn't ship in the initial page bundle. Configu
 
 ## Built-in preferences
 
-These are the preferences Citizen ships, and the keys, values and message keys an override has to name. The widget column uses the types under [Widget types](#widget-types), the default column is explained under [Defaults](#defaults), and the channel column refers to the [preview channel](../contribute/preview-channel.md).
+These are the preferences Citizen ships, and the keys, values and message keys an override has to name. The widget column uses the types under [Widget types](#widget-types), and the default column is explained under [Defaults](#defaults). While a preference differs on the [preview channel](../contribute/preview-channel.md), a channel column says which channel each row belongs to.
 
 <!--@include: ../../generated/built-in-preferences.md-->
 
@@ -253,7 +253,7 @@ An added preference with a default:
 }
 ```
 
-The theme works the same way — `"skin-theme": { "default": "night" }` — and supersedes the deprecated [`$wgCitizenThemeDefault`](../config/index.md#wgcitizenthemedefault) config (the JSON value wins when both are set).
+The theme works the same way: `"skin-theme": { "default": "night" }`.
 
 What each built-in preference defaults to is in the [Built-in preferences](#built-in-preferences) table.
 
