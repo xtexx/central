@@ -44,27 +44,6 @@ class ResourceLoaderHooksTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @covers \MediaWiki\Skins\Citizen\Hooks\ResourceLoaderHooks
-	 * @return void
-	 */
-	public function testCitizenPreferencesResourceLoaderConfig() {
-		$this->overrideConfigValues( [
-			'CitizenThemeDefault' => 'dark',
-		] );
-
-		$rlCtxMock = $this->getMockBuilder( Context::class )->disableOriginalConstructor()->getMock();
-
-		$config = ResourceLoaderHooks::getCitizenPreferencesResourceLoaderConfig(
-			$rlCtxMock,
-			$this->getServiceContainer()->getMainConfig()
-		);
-
-		$this->assertArrayContains( [
-			'wgCitizenThemeDefault' => 'dark',
-		], $config );
-	}
-
-	/**
-	 * @covers \MediaWiki\Skins\Citizen\Hooks\ResourceLoaderHooks
 	 */
 	public function testRelatedArticlesAllowedNamespacesFollowsTheSetting(): void {
 		$config = new HashConfig( [ 'RelatedArticlesFooterAllowedNamespaces' => [ '0', 4 ] ] );
@@ -73,20 +52,6 @@ class ResourceLoaderHooksTest extends MediaWikiIntegrationTestCase {
 			->getRelatedArticlesAllowedNamespaces( $config );
 
 		$this->assertSame( [ NS_MAIN, NS_PROJECT ], $namespaces );
-	}
-
-	/**
-	 * RelatedArticles REL1_43 does not declare the setting.
-	 *
-	 * @covers \MediaWiki\Skins\Citizen\Hooks\ResourceLoaderHooks
-	 */
-	public function testRelatedArticlesAllowedNamespacesDefaultsToMainWithoutTheSetting(): void {
-		$config = new HashConfig( [] );
-
-		$namespaces = TestingAccessWrapper::newFromClass( ResourceLoaderHooks::class )
-			->getRelatedArticlesAllowedNamespaces( $config );
-
-		$this->assertSame( [ NS_MAIN ], $namespaces );
 	}
 
 	private function getCommandPaletteSpecialPages(): array {

@@ -1,0 +1,15 @@
+/**
+ * font tokens
+ * https://doc.wikimedia.org/codex/main/design-tokens/font.html
+ */
+.tokens-font-decls() {
+	// Codex — emits font-size, font-weight, line-height, etc.
+	// Mixin lives in font-modes.less, shared with skins.citizen.styles.
+	.cdx-mode-medium();
+}
+
+.tokens-font() {
+	:where( :root ) {
+		.tokens-font-decls();
+	}
+}

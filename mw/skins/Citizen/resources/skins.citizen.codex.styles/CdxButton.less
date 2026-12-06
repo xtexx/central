@@ -47,10 +47,11 @@
 	}
 }
 
-// Polyfill for Codex 2.x button styles. Remove once the minimum
-// supported MW bundles Codex >= 2.0 (currently MW 1.43 ships
-// Codex 1.14, so this stays as long as we target REL1_43).
-.citizen-v4 .cdx-button {
+// Codex's own button colors, restated one class higher. Buttons that sit in
+// Citizen menus (the page tools, for one) also match the menu link rules,
+// such as `.citizen-menu .mw-list-item a`, which outrank Codex's button rules
+// and would turn their text from --color-neutral to --color-base.
+:root .cdx-button {
 	&:enabled,
 	&.cdx-button--fake-button--enabled {
 		color: var( --color-neutral );

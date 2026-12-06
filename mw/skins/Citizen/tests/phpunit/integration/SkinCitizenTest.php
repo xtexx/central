@@ -4,6 +4,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Skins\Citizen\Tests\Integration;
 
+use MediaWiki\Context\RequestContext;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\ResourceLoader\Module;
@@ -12,7 +13,6 @@ use MediaWiki\Skins\Citizen\ResourceLoader\CompatSkinModule;
 use MediaWiki\Skins\Citizen\SkinCitizen;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
-use RequestContext;
 use Wikimedia\Parsoid\Core\SectionMetadata;
 use Wikimedia\Parsoid\Core\TOCData;
 use Wikimedia\TestingAccessWrapper;
@@ -57,6 +57,7 @@ class SkinCitizenTest extends MediaWikiIntegrationTestCase {
 			$this->getServiceContainer()->getUrlUtils(),
 			$this->getServiceContainer()->getTempUserConfig(),
 			$this->getServiceContainer()->getSpecialPageFactory(),
+			$this->getServiceContainer()->getUserRegistrationLookup(),
 			null,
 			[
 				'name' => 'Citizen',
@@ -150,27 +151,26 @@ class SkinCitizenTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testSetSkinThemeWithInvalidValueFallsBackToOs(): void {
-		$this->overrideConfigValues( [
-			'CitizenThemeDefault' => 'invalid-value',
-		] );
-
-		// A config value outside the clientpref charset falls back to the
-		// built-in os default instead of leaving the page with no theme class.
+	public function testSkinThemeDefaultsToOs(): void {
 		$skin = $this->createSkinInstance();
+
 		$attrs = $skin->getHtmlElementAttributes();
+
 		$this->assertStringContainsString( 'skin-theme-clientpref-os', $attrs['class'] );
 	}
 
-	public function testSetSkinThemeWithCustomValue(): void {
+	public function testRemovedThemeDefaultConfigHasNoEffect(): void {
+		// $wgCitizenThemeDefault was removed in 4.0; a wiki that still sets it
+		// gets the built-in default until it moves to the JSON default.
 		$this->overrideConfigValues( [
-			'CitizenThemeDefault' => 'black',
+			'CitizenThemeDefault' => 'dark',
 		] );
-
 		$skin = $this->createSkinInstance();
+
 		$attrs = $skin->getHtmlElementAttributes();
 
-		$this->assertStringContainsString( 'skin-theme-clientpref-black', $attrs['class'] );
+		$this->assertStringContainsString( 'skin-theme-clientpref-os', $attrs['class'] );
+		$this->assertStringNotContainsString( 'skin-theme-clientpref-night', $attrs['class'] );
 	}
 
 	public function testHeaderPositionMobileDefault(): void {
@@ -312,13 +312,8 @@ class SkinCitizenTest extends MediaWikiIntegrationTestCase {
 		$context->setTitle( $title );
 		$context->setRequest( new FauxRequest( $queryParams ) );
 		// What core's last-modified component reads, and the only reason the
-		// aside has a panel with content here. Core keeps the timestamp in the
-		// output's metadata since 1.44 and in a field of its own before that.
-		$out = $context->getOutput();
-		$out->getMetadata()->setRevisionTimestamp( '20240315100000' );
-		if ( version_compare( MW_VERSION, '1.44', '<' ) ) {
-			$out->setRevisionTimestamp( '20240315100000' );
-		}
+		// aside has a panel with content here.
+		$context->getOutput()->getMetadata()->setRevisionTimestamp( '20240315100000' );
 
 		// Through the factory so the skin carries its skin.json options (menus,
 		// templates, messages), which getTemplateData() needs and a bare

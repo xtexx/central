@@ -10,11 +10,10 @@ use MediaWiki\Output\Hook\BeforePageDisplayHook;
 use MediaWiki\Output\Hook\OutputPageAfterGetHeadLinksArrayHook;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\ResourceLoader as RL;
-use MediaWiki\Skin\SkinComponentUtils;
+use MediaWiki\Skin\Skin;
 use MediaWiki\Skins\Citizen\Menu\MenuItemDecorator;
 use MediaWiki\Skins\Citizen\PreviewChannel;
 use MediaWiki\Skins\Hook\SkinPageReadyConfigHook;
-use Skin;
 
 /**
  * Hooks to run relating the skin
@@ -61,13 +60,13 @@ class SkinHooks implements
 	}
 
 	/**
-	 * Resolve the preview channel for this request and apply it: pick
-	 * the color-token module and stamp the generation class.
+	 * Load the color tokens, stamp the current generation class, and
+	 * resolve the preview channel for this request, stamping its
+	 * generation class when it is on.
 	 *
 	 * Priority: ?citizenpreview= URL param > citizenpreview cookie >
 	 * $wgCitizenPreview config. An explicit URL choice also writes a
-	 * 24-hour cookie, so a flip takes effect on subsequent requests —
-	 * exactly one token module ships per request.
+	 * 24-hour cookie, so the choice holds on subsequent requests.
 	 */
 	private static function applyPreviewChannel( OutputPage $out ): void {
 		$request = $out->getRequest();
@@ -83,12 +82,11 @@ class SkinHooks implements
 			);
 		}
 
+		$out->addModuleStyles( [ 'skins.citizen.tokens' ] );
+		$out->addHtmlClasses( [ PreviewChannel::CURRENT_HTML_CLASS ] );
+
 		if ( PreviewChannel::isPreview( $urlVal, $cookieVal, $config ) ) {
-			$out->addModuleStyles( [ 'skins.citizen.tokens.new' ] );
 			$out->addHtmlClasses( [ PreviewChannel::HTML_CLASS ] );
-		} else {
-			// citizen-v4-remove — legacy pipeline, deleted at the 4.0 flip
-			$out->addModuleStyles( [ 'skins.citizen.tokens' ] );
 		}
 	}
 
@@ -206,13 +204,9 @@ class SkinHooks implements
 			return;
 		}
 
-		$this->addSiteTools( $skin, $bar );
-
 		$iconMap = [
-			// TODO: Remove when we drop MW 1.43 support AND T405413 is resolved
+			// TODO: Remove when T405413 is resolved
 			'n-specialpages' => 'specialPages',
-			// TODO: Remove when we drop MW 1.43 support
-			't-specialpages' => 'specialPages',
 			// Only reachable once upload moves into the sidebar upstream (T417298);
 			// until then the toolbox copy is decorated in moveUploadToSiteTools()
 			't-upload' => 'upload',
@@ -231,19 +225,6 @@ class SkinHooks implements
 			}
 		}
 		unset( $menu, $item );
-	}
-
-	private function addSiteTools( Skin $skin, array &$bar ): void {
-		// Do not override specialpages if it already exists (#1116)
-		// TODO: Revisit in next LTS release (T333211)
-		if ( version_compare( MW_VERSION, '1.44', '<' ) ) {
-			$bar[self::getSiteToolsMenuId( $skin, $bar )][] = [
-				'text'  => $skin->msg( 'specialpages' ),
-				'href'  => SkinComponentUtils::makeSpecialUrl( 'Specialpages' ),
-				'title' => $skin->msg( 'tooltip-t-specialpages' ),
-				'id'    => 't-specialpages',
-			];
-		}
 	}
 
 	/**
@@ -292,10 +273,6 @@ class SkinHooks implements
 			// Extension:Wikibase
 			'wikibase' => 'logoWikidata'
 		];
-
-		// Remove specialpages from toolbox as we moved it to drawer
-		// TODO: Check again in the next LTS release, in case it's handled there
-		unset( $links['TOOLBOX']['specialpages'] );
 
 		MenuItemDecorator::mapIconsToMenuItems( $links, 'TOOLBOX', $iconMap );
 		MenuItemDecorator::addIconsToMenuItems( $links, 'TOOLBOX' );

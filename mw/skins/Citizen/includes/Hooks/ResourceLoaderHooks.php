@@ -37,26 +37,6 @@ class ResourceLoaderHooks {
 	}
 
 	/**
-	 * Passes config variables to skins.citizen.preferences ResourceLoader module.
-	 *
-	 * citizen-v4-remove — this callback only ships the deprecated
-	 * $wgCitizenThemeDefault; delete it and skin.json's config.json
-	 * virtual file entry at the 4.0 flip.
-	 *
-	 * @param RL\Context $context
-	 * @param Config $config
-	 * @return array
-	 */
-	public static function getCitizenPreferencesResourceLoaderConfig(
-		RL\Context $context,
-		Config $config
-	) {
-		return [
-			'wgCitizenThemeDefault' => $config->get( 'CitizenThemeDefault' ),
-		];
-	}
-
-	/**
 	 * Passes config variables to skins.citizen.commandPalette ResourceLoader module.
 	 * @param RL\Context $context
 	 * @param Config $config
@@ -82,18 +62,14 @@ class ResourceLoaderHooks {
 	}
 
 	/**
-	 * Namespaces where RelatedArticles shows related pages. Its REL1_43 branch
-	 * has no setting for this and covers only the main namespace. Later
-	 * branches resolve a false setting to $wgContentNamespaces on registration,
-	 * so the setting is always a list.
+	 * Namespaces where RelatedArticles shows related pages. RelatedArticles
+	 * resolves a false setting to $wgContentNamespaces on registration, so the
+	 * setting is always a list.
 	 *
 	 * @param Config $config
 	 * @return int[]
 	 */
 	private static function getRelatedArticlesAllowedNamespaces( Config $config ): array {
-		if ( !$config->has( 'RelatedArticlesFooterAllowedNamespaces' ) ) {
-			return [ NS_MAIN ];
-		}
 		return array_values( array_map(
 			'intval',
 			(array)$config->get( 'RelatedArticlesFooterAllowedNamespaces' )
@@ -192,6 +168,9 @@ class ResourceLoaderHooks {
 			),
 			$context
 		);
+		// False positive: Context::getLanguage() only returns a code that passed
+		// isValidBuiltInCode(), which taint-check cannot see.
+		// @phan-suppress-next-line SecurityCheck-SQLInjection
 		return $provider->getOverrides( $context->getLanguage() );
 	}
 }

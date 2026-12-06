@@ -12,7 +12,7 @@
 	"type": "parserhook",
 	"license-name": "GPL-3.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.43.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"TabberNeue": [
@@ -21,6 +21,9 @@
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\TabberNeue\\": "includes/"
+	},
+	"TestAutoloadNamespaces": {
+		"MediaWiki\\Extension\\TabberNeue\\Tests\\": "tests/phpunit/"
 	},
 	"TrackingCategories": [
 		"tabberneue-tabber-category",
@@ -130,16 +133,10 @@
 			"selector": ".tabber__header__{name}:after",
 			"images": {
 				"next": {
-					"file": {
-						"ltr": "ext.tabberNeue.icons/next-ltr.svg",
-						"rtl": "ext.tabberNeue.icons/next-rtl.svg"
-					}
+					"file": "ext.tabberNeue.icons/next-ltr.svg"
 				},
 				"prev": {
-					"file": {
-						"ltr": "ext.tabberNeue.icons/previous-ltr.svg",
-						"rtl": "ext.tabberNeue.icons/previous-rtl.svg"
-					}
+					"file": "ext.tabberNeue.icons/previous-ltr.svg"
 				}
 			}
 		},
@@ -200,6 +197,7 @@
 		}
 	},
 	"Hooks": {
+		"ParserAfterTidy": "TabberParserAfterTidyHooks",
 		"ParserFirstCallInit": "TabberHooks",
 		"ParserTestGlobals": "TabberParserTestHooks",
 		"ScribuntoExternalLibraries": "MediaWiki\\Extension\\TabberNeue\\Hooks::onScribuntoExternalLibraries"
@@ -212,12 +210,54 @@
 				"TabberNeue.TabberTranscludeHandler"
 			]
 		},
+		"TabberParserAfterTidyHooks": {
+			"class": "MediaWiki\\Extension\\TabberNeue\\Hook\\ParserAfterTidyHandler"
+		},
 		"TabberParserTestHooks": {
 			"class": "MediaWiki\\Extension\\TabberNeue\\Hook\\ParserTestGlobalsHandler"
 		}
 	},
 	"ServiceWiringFiles": [
 		"includes/ServiceWiring.php"
+	],
+	"ParsoidModules": [
+		{
+			"name": "TabberNeue",
+			"PFragmentTypes": [
+				"MediaWiki\\Extension\\TabberNeue\\Parsoid\\TabberPFragment"
+			],
+			"tags": [
+				{
+					"name": "tabber",
+					"handler": {
+						"class": "MediaWiki\\Extension\\TabberNeue\\Parsoid\\TabberTagHandler",
+						"services": [
+							"TabberNeue.TabSegmentSplitter",
+							"TabberNeue.TabberDomBuilder"
+						]
+					},
+					"options": {
+						"outputHasCoreMwDomSpecMarkup": true
+					}
+				},
+				{
+					"name": "tabbertransclude",
+					"handler": {
+						"class": "MediaWiki\\Extension\\TabberNeue\\Parsoid\\TabberTranscludeTagHandler",
+						"services": [
+							"TabberNeue.TabSegmentSplitter",
+							"TabberNeue.TransclusionTitleResolver",
+							"TabberNeue.LazyTransclusionRenderer",
+							"LinkRenderer",
+							"TabberNeue.TabberDomBuilder"
+						]
+					},
+					"options": {
+						"outputHasCoreMwDomSpecMarkup": true
+					}
+				}
+			]
+		}
 	],
 	"attributes": {
 		"CodeMirror": {

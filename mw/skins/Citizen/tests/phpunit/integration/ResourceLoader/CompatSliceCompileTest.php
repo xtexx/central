@@ -5,9 +5,11 @@ declare( strict_types=1 );
 namespace MediaWiki\Skins\Citizen\Tests\Integration\ResourceLoader;
 
 use Less_Exception_Compiler;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\ResourceLoader\Context;
 use MediaWiki\ResourceLoader\FileModule;
+use MediaWiki\ResourceLoader\ResourceLoader;
 use MediaWiki\Skins\Citizen\CompatSlices;
 use MediaWiki\Skins\Citizen\ResourceLoader\CompatSkinModule;
 use MediaWikiIntegrationTestCase;
@@ -24,7 +26,7 @@ use Wikimedia\TestingAccessWrapper;
  * never sees them, and stylelint does not resolve LESS imports.
  *
  * Compiling also catches the one hazard nothing else can see: a rule whose home is
- * skins.citizen.tokens / skins.citizen.tokens.new and that lost its layer on the way
+ * skins.citizen.tokens and that lost its layer on the way
  * into a slice renders identically to the layered original everywhere except a wiki
  * that overrides the same token in MediaWiki:Citizen.css, where the slice now
  * silently wins.
@@ -34,7 +36,7 @@ use Wikimedia\TestingAccessWrapper;
  * common/print.less and tokens-citizen.less all do — and a slice preserving one of
  * those must stay unlayered too, or the layered copy loses to the base declaration and
  * the slice quietly stops applying. So the owned-property set is derived at run time:
- * everything the token modules declare inside the layer, minus everything
+ * everything the token module declares inside the layer, minus everything
  * skins.citizen.styles itself declares root-scoped outside it.
  *
  * The fixture tests exist so this suite cannot pass for the wrong reason while
@@ -62,9 +64,9 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	 * SkinLessImportPaths entry that resolves 'mediawiki.skin.variables.less', which
 	 * resources/variables.less imports.
 	 */
-	private function newContext(): Context {
+	private function newContext( ?ResourceLoader $resourceLoader = null ): Context {
 		return new Context(
-			$this->getServiceContainer()->getResourceLoader(),
+			$resourceLoader ?? $this->getServiceContainer()->getResourceLoader(),
 			new FauxRequest( [ 'skin' => 'citizen', 'lang' => 'en' ] )
 		);
 	}
@@ -176,7 +178,7 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	 *
 	 * Each is replaced with a space, never removed outright, so a comment sitting
 	 * between two tokens cannot fuse them. Comment syntax inside a string or a `url()`
-	 * would be mangled, but neither the token modules nor a slice has cause to write
+	 * would be mangled, but neither the token module nor a slice has cause to write
 	 * one, and a CSSMin data URI cannot contain the opening sequence — `*` is not in
 	 * the base64 alphabet.
 	 */
@@ -185,11 +187,11 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * Custom properties the token modules declare inside `@layer citizen-tokens` and
+	 * Custom properties the token module declares inside `@layer citizen-tokens` and
 	 * that skins.citizen.styles does not also declare root-scoped outside it.
 	 *
 	 * Deriving the set beats asking slice authors to tag provenance by hand: the
-	 * answer changes whenever a token moves between the pipelines, and the author who
+	 * answer changes whenever a token moves between the modules, and the author who
 	 * would have to remember the tag is exactly the one who gets it wrong.
 	 *
 	 * @return string[]
@@ -202,41 +204,17 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * Custom properties declared inside `@layer citizen-tokens`, keyed by token module.
-	 *
-	 * Both modules are scanned even though only one ships per request: a slice may
-	 * freeze a rule from either pipeline.
-	 *
-	 * Each module is asserted to contribute something. A module that restructures —
-	 * renames its layer, or moves the `@layer` wrapper into a sub-file it no longer
-	 * serves — would otherwise drop out of the owned set in silence, leaving that
-	 * pipeline's tokens unguarded while the aggregate set still looks healthy because
-	 * the other module fills it.
-	 *
-	 * @return array<string,string[]>
-	 */
-	private function getTokenLayerPropertiesByModule( Context $context ): array {
-		$byModule = [];
-		foreach ( [ 'skins.citizen.tokens', 'skins.citizen.tokens.new' ] as $name ) {
-			$module = $this->getServiceContainer()->getResourceLoader()->getModule( $name );
-			$this->assertInstanceOf( FileModule::class, $module, "$name must be registered" );
-			$css = implode( '', $module->readStyleFiles( $module->getStyleFiles( $context ), $context ) );
-			[ $inside ] = $this->splitLayer( $this->stripComments( $css ), 'citizen-tokens' );
-			$byModule[$name] = $this->findDeclaredProperties( $inside );
-		}
-
-		return $byModule;
-	}
-
-	/**
-	 * Custom properties declared inside `@layer citizen-tokens` by either token module.
+	 * Custom properties skins.citizen.tokens declares inside `@layer citizen-tokens`.
 	 *
 	 * @return string[]
 	 */
 	private function getTokenLayerProperties( Context $context ): array {
-		return array_values( array_unique(
-			array_merge( ...array_values( $this->getTokenLayerPropertiesByModule( $context ) ) )
-		) );
+		$module = $this->getServiceContainer()->getResourceLoader()->getModule( 'skins.citizen.tokens' );
+		$this->assertInstanceOf( FileModule::class, $module, 'skins.citizen.tokens must be registered' );
+		$css = implode( '', $module->readStyleFiles( $module->getStyleFiles( $context ), $context ) );
+		[ $inside ] = $this->splitLayer( $this->stripComments( $css ), 'citizen-tokens' );
+
+		return $this->findDeclaredProperties( $inside );
 	}
 
 	/**
@@ -303,13 +281,22 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * A throwaway skin tree whose only slice is $sliceBody.
+	 * A throwaway skin tree whose only slice is $sliceBody, and a context that can
+	 * compile it.
 	 *
 	 * Fixtures are built at runtime rather than committed: a deliberately broken
 	 * .less file under tests/ would fail `npm run lint:styles`, and a file under
 	 * resources/compat/ would add a version to the generation marker.
+	 *
+	 * The context needs a ResourceLoader of its own. From MediaWiki 1.48 a style
+	 * file's URL comes from the loader's remoteBasePaths, and a file outside every
+	 * mapped directory throws; the service maps only the install and extension
+	 * directories, never a temp directory. Older versions ignore the option and use
+	 * the module's remoteBasePath instead.
+	 *
+	 * @return array{0:CompatSkinModule,1:Context}
 	 */
-	private function newFixtureModule( string $sliceBody ): CompatSkinModule {
+	private function newFixture( string $sliceBody ): array {
 		$dir = $this->getNewTempDirectory();
 		mkdir( "$dir/resources/compat", 0777, true );
 		mkdir( "$dir/resources/skins.citizen.styles", 0777, true );
@@ -329,9 +316,18 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 			'localBasePath' => $dir,
 			'remoteBasePath' => '/w/skins/Citizen',
 		] );
-		$module->setConfig( $this->getServiceContainer()->getMainConfig() );
+		$config = $this->getServiceContainer()->getMainConfig();
+		$module->setConfig( $config );
 
-		return $module;
+		$resourceLoader = new ResourceLoader( $config, null, null, [
+			'remoteBasePaths' => [
+				$dir => '/w/skins/Citizen',
+				// SkinModule's default features serve stylesheets from core.
+				MW_INSTALL_PATH => $config->get( MainConfigNames::ResourceBasePath ),
+			],
+		] );
+
+		return [ $module, $this->newContext( $resourceLoader ) ];
 	}
 
 	public function testRealModuleAndEverySliceCompile(): void {
@@ -397,11 +393,11 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 
 		$owned = $this->getTokenModuleOwnedProperties( $this->newContext() );
 
-		$this->assertNotSame( [], $owned, 'the token modules must yield layered properties' );
+		$this->assertNotSame( [], $owned, 'the token module must yield layered properties' );
 		$this->assertContains(
 			'--color-surface-1',
 			$owned,
-			'a property only the token modules declare is owned'
+			'a property only the token module declares is owned'
 		);
 		$this->assertNotContains(
 			'--width-layout',
@@ -415,40 +411,15 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	/**
-	 * The aggregate assertion above cannot see a partial collapse: with the two modules
-	 * merged, one contributing nothing still leaves a set that looks healthy because
-	 * the other fills it — and that pipeline's tokens are then unguarded in slices.
-	 */
-	public function testEachTokenModuleContributesLayeredProperties(): void {
-		$this->overrideConfigValue( 'CitizenCompat', true );
-
-		$byModule = $this->getTokenLayerPropertiesByModule( $this->newContext() );
-
-		$this->assertSame(
-			[ 'skins.citizen.tokens', 'skins.citizen.tokens.new' ],
-			array_keys( $byModule ),
-			'both token pipelines must be scanned'
-		);
-		foreach ( $byModule as $name => $properties ) {
-			$this->assertNotSame(
-				[],
-				$properties,
-				"$name declares nothing inside @layer citizen-tokens — did the layer move or get renamed?"
-			);
-		}
-	}
-
 	public function testHarnessDetectsUnlayeredTokenRuleInSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$context = $this->newContext();
-		$module = $this->newFixtureModule(
+		[ $module, $fixtureContext ] = $this->newFixture(
 			":root.skin-theme-clientpref-night { --color-surface-1: #111; }\n"
 		);
 
 		$offenders = $this->findUnlayeredTokenModuleRules(
-			$this->compileOne( $module, self::FIXTURE_SLICE, $context ),
-			$this->getTokenModuleOwnedProperties( $context )
+			$this->compileOne( $module, self::FIXTURE_SLICE, $fixtureContext ),
+			$this->getTokenModuleOwnedProperties( $this->newContext() )
 		);
 
 		$this->assertSame( [ ':root.skin-theme-clientpref-night' ], $offenders );
@@ -456,8 +427,7 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 
 	public function testHarnessAcceptsLayeredTokenRuleInSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$context = $this->newContext();
-		$module = $this->newFixtureModule(
+		[ $module, $fixtureContext ] = $this->newFixture(
 			"@layer citizen-tokens {\n"
 			. "\t:root.skin-theme-clientpref-night { --color-surface-1: #111; }\n"
 			. "}\n"
@@ -466,8 +436,8 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$offenders = $this->findUnlayeredTokenModuleRules(
-			$this->compileOne( $module, self::FIXTURE_SLICE, $context ),
-			$this->getTokenModuleOwnedProperties( $context )
+			$this->compileOne( $module, self::FIXTURE_SLICE, $fixtureContext ),
+			$this->getTokenModuleOwnedProperties( $this->newContext() )
 		);
 
 		$this->assertSame( [], $offenders );
@@ -482,8 +452,7 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testHarnessDetectsUnlayeredTokenRuleBehindComment(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$context = $this->newContext();
-		$module = $this->newFixtureModule(
+		[ $module, $fixtureContext ] = $this->newFixture(
 			":root.skin-theme-clientpref-night {\n"
 			. "\t/* Covers: theme rework (#1234) */\n"
 			. "\t--color-surface-1: #111;\n"
@@ -491,8 +460,8 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$offenders = $this->findUnlayeredTokenModuleRules(
-			$this->compileOne( $module, self::FIXTURE_SLICE, $context ),
-			$this->getTokenModuleOwnedProperties( $context )
+			$this->compileOne( $module, self::FIXTURE_SLICE, $fixtureContext ),
+			$this->getTokenModuleOwnedProperties( $this->newContext() )
 		);
 
 		$this->assertSame( [ ':root.skin-theme-clientpref-night' ], $offenders );
@@ -505,8 +474,7 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testHarnessAcceptsUnlayeredFeatureRuleInSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$context = $this->newContext();
-		$module = $this->newFixtureModule(
+		[ $module, $fixtureContext ] = $this->newFixture(
 			":root.citizen-feature-custom-width-clientpref-standard { --width-layout: 1080px; }\n"
 			. ":root.citizen-feature-performance-mode-clientpref-1 {\n"
 			. "\t--backdrop-filter-frosted-glass: none;\n"
@@ -515,8 +483,8 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$offenders = $this->findUnlayeredTokenModuleRules(
-			$this->compileOne( $module, self::FIXTURE_SLICE, $context ),
-			$this->getTokenModuleOwnedProperties( $context )
+			$this->compileOne( $module, self::FIXTURE_SLICE, $fixtureContext ),
+			$this->getTokenModuleOwnedProperties( $this->newContext() )
 		);
 
 		$this->assertSame( [], $offenders );
@@ -524,29 +492,29 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 
 	public function testSliceDoesNotInheritSkinLessScope(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$module = $this->newFixtureModule( ".citizen-compat { color: @color-base; }\n" );
+		[ $module, $context ] = $this->newFixture( ".citizen-compat { color: @color-base; }\n" );
 
 		$this->expectException( Less_Exception_Compiler::class );
 
-		$this->compile( $module, $this->newContext() );
+		$this->compile( $module, $context );
 	}
 
 	public function testHarnessDetectsUndefinedMixinInSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$module = $this->newFixtureModule( ".citizen-compat { .no-such-mixin(); }\n" );
+		[ $module, $context ] = $this->newFixture( ".citizen-compat { .no-such-mixin(); }\n" );
 
 		$this->expectException( Less_Exception_Compiler::class );
 
-		$this->compile( $module, $this->newContext() );
+		$this->compile( $module, $context );
 	}
 
 	public function testHarnessDetectsMissingAssetInSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$module = $this->newFixtureModule(
+		[ $module, $context ] = $this->newFixture(
 			".citizen-compat { background-image: url( nope.svg ); }\n"
 		);
 
-		[ , $missing ] = $this->compile( $module, $this->newContext() );
+		[ , $missing ] = $this->compile( $module, $context );
 
 		$this->assertCount( 1, $missing );
 		$this->assertStringEndsWith( '/resources/compat/nope.svg', $missing[0] );
@@ -554,11 +522,11 @@ class CompatSliceCompileTest extends MediaWikiIntegrationTestCase {
 
 	public function testHarnessAcceptsCleanSlice(): void {
 		$this->overrideConfigValue( 'CitizenCompat', true );
-		$module = $this->newFixtureModule(
+		[ $module, $context ] = $this->newFixture(
 			":root:not( [ data-mw-citizen-html~='9.9' ] ) .citizen-compat { color: #000; }\n"
 		);
 
-		[ $css, $missing ] = $this->compile( $module, $this->newContext() );
+		[ $css, $missing ] = $this->compile( $module, $context );
 
 		$this->assertSame( [], $missing );
 		$this->assertStringContainsString( '.citizen-compat', implode( '', $css ) );

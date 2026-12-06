@@ -2,7 +2,7 @@
 
 ## Overview
 
-Citizen is a MediaWiki skin (requires MW 1.43+) built on `SkinMustache`. It uses PHP for server-side rendering, Mustache templates, LESS for styles, and vanilla JS/Vue 3 for client-side interactivity via MediaWiki's ResourceLoader.
+Citizen is a MediaWiki skin (requires MW 1.47+) built on `SkinMustache`. It uses PHP for server-side rendering, Mustache templates, LESS for styles, and vanilla JS/Vue 3 for client-side interactivity via MediaWiki's ResourceLoader.
 
 ## Verification
 
@@ -95,7 +95,7 @@ To add a new skill, create `.agents/skills/<name>/SKILL.md` with frontmatter (`n
 
 ### Codex
 
-- Use the Codex version bundled with MediaWiki — do not assume a specific version. The minimum is v1.14.0 (bundled with MW 1.43), but newer MW versions may provide a newer Codex.
+- Use the Codex version bundled with MediaWiki — do not assume a specific version. The minimum is v2.7.0 (bundled with MW 1.47), but newer MW versions may provide a newer Codex.
 - Codex components requiring JS must be listed in `skin.json` under the appropriate `CodexModule`
 - A module's `codex.js` is generated at request time and has no on-disk counterpart, so Vitest resolves the components' `require( '…/codex.js' )` to `tests/vitest/mocks/codex.js`. Register stubs with `setCodexStubs()` **before** importing the component — it destructures at module-evaluation time.
 
@@ -111,8 +111,9 @@ To add a new skill, create `.agents/skills/<name>/SKILL.md` with frontmatter (`n
 
 ### Commits
 
-- Use [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `fix(tests):`, `feat:`, `refactor:`)
-- Use `ci:` or `chore:` for non-user-facing changes (tooling, config, dependencies)
+- Use [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat:`, `fix(sections):`, `refactor:`)
+- Only `feat:`, `fix:`, `perf:` and `revert:` reach the changelog (`changelog-sections` in `release-please-config.json`), so keep them for user-facing changes
+- Use `test:` for test-only changes, and `ci:` or `chore:` for other non-user-facing changes (tooling, config, dependencies)
 - Do **not** include emojis — a pre-commit hook adds them automatically based on the commit type prefix
 - Subject lines are surfaced in the auto-generated changelog. Write them in plain user-facing language, not implementation jargon — compare `suggest Category as a primitive in SMW property stage` (jargon) with `suggest Category in SMW mode` (clear). The body is where implementation detail belongs.
 
@@ -220,8 +221,8 @@ For every cache-breaking change, in the **same commit**:
      orphaned inner block without `&` is valid CSS that applies everywhere; with
      `&` it resolves against an empty parent and silently loses its gate.
    - **Re-open `@layer citizen-tokens` — for token-module rules only.** The
-     layer belongs to rules whose home is `skins.citizen.tokens` /
-     `skins.citizen.tokens.new`, and only those. Unlayered rules beat layered
+     layer belongs to rules whose home is `skins.citizen.tokens`, and only
+     those. Unlayered rules beat layered
      ones, so an unwrapped copy of one starts overriding operator CSS in
      `MediaWiki:Citizen.css` — and it renders *identically* to the layered
      original on every wiki that has no such override, so eyeballing cannot find
@@ -240,7 +241,7 @@ For every cache-breaking change, in the **same commit**:
      to prevent. When in doubt, keep the slice at the layering its source had.
 
      `CompatSliceCompileTest` derives the owned set at run time — everything the
-     two token modules declare inside `@layer citizen-tokens`, minus everything
+     token module declares inside `@layer citizen-tokens`, minus everything
      `skins.citizen.styles` declares root-scoped outside it — and fails only a
      slice that declares an *owned* property on a `:root`/`html` selector
      outside the layer.
@@ -298,7 +299,7 @@ For every cache-breaking change, in the **same commit**:
 
    For a **first** reuse the two selectors are mutually exclusive, so nothing
    depends on source order. Delete the discriminator class in the same commit
-   that deletes the slice. (Same shape as the `citizen-v4` preview gate, but
+   that deletes the slice. (Same shape as the `citizen-v5` preview gate, but
    element-scoped, so any number of flips coexist.)
 
    **Fallback: the root marker**, when no single element can carry a
@@ -459,8 +460,9 @@ Breaking changes never ship unguarded — they ride the preview channel until th
 
 - Gating is for unavoidable breaking changes only — anything that works in both worlds ships normally, ungated.
 - One resolution per request: `PreviewChannel::isPreview()` via `SkinHooks::applyPreviewChannel()`. Never re-read `$wgCitizenPreview`/cookie/URL elsewhere.
-- New-world code gates on the `citizen-v4` generation class (`:root.citizen-v4` in LESS, `is-v4` template data, `classList.contains( 'citizen-v4' )` in JS).
-- Legacy-side code that dies at the 4.0 flip carries a `citizen-v4-remove` comment.
+- New-world code gates on the `citizen-v5` generation class (`:root.citizen-v5` in LESS, `is-v5` template data, `classList.contains( 'citizen-v5' )` in JS).
+- Legacy-side code that dies at the 5.0 flip carries a `citizen-v5-remove` comment.
+- Every page carries `citizen-v4`, the previous cycle's class, until 5.0. Skin code must not gate on it: HTML cached before 4.0 lacks it.
 - Gate CSS on the class, not on module presence — the class travels with cached HTML.
 - Gated user-facing commits get a "(preview)" suffix in the subject.
 

@@ -6,11 +6,12 @@ namespace MediaWiki\Skins\Citizen\Components;
 
 use MediaWiki\Html\Html;
 use MediaWiki\Language\Language;
+use MediaWiki\Language\MessageLocalizer;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\TempUser\TempUserConfig;
 use MediaWiki\User\User;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserGroupMembership;
-use MessageLocalizer;
 use Wikimedia\Parsoid\DOM\Element;
 use Wikimedia\Parsoid\DOM\Text;
 use Wikimedia\Parsoid\Utils\DOMCompat;
@@ -26,6 +27,7 @@ class CitizenComponentUserInfo implements CitizenComponent {
 		private readonly Language $lang,
 		private readonly MessageLocalizer $localizer,
 		private readonly User $user,
+		private readonly UserRegistrationLookup $userRegistrationLookup,
 		private readonly TempUserConfig $tempUserConfig,
 		private readonly array $userPageData,
 	) {
@@ -51,7 +53,7 @@ class CitizenComponentUserInfo implements CitizenComponent {
 	 * Get the user registration date
 	 */
 	private function getUserRegistration(): ?array {
-		$timestamp = $this->user->getRegistration();
+		$timestamp = $this->userRegistrationLookup->getRegistration( $this->user );
 
 		if ( $timestamp === false || $timestamp === null ) {
 			return null;

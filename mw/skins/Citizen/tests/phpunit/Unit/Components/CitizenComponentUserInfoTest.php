@@ -5,13 +5,14 @@ declare( strict_types=1 );
 namespace MediaWiki\Skins\Citizen\Tests\Unit\Components;
 
 use MediaWiki\Language\Language;
+use MediaWiki\Language\MessageLocalizer;
+use MediaWiki\Message\Message;
 use MediaWiki\Skins\Citizen\Components\CitizenComponentUserInfo;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\TempUser\TempUserConfig;
 use MediaWiki\User\User;
 use MediaWiki\User\UserGroupManager;
 use MediaWikiUnitTestCase;
-use Message;
-use MessageLocalizer;
 
 /**
  * @group Citizen
@@ -37,9 +38,15 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 		$user->method( 'isRegistered' )->willReturn( true );
 		$user->method( 'isTemp' )->willReturn( false );
 		$user->method( 'getEditCount' )->willReturn( 42 );
-		$user->method( 'getRegistration' )->willReturn( null );
 
 		return $user;
+	}
+
+	private function createMockRegistrationLookup(): UserRegistrationLookup {
+		$lookup = $this->createMock( UserRegistrationLookup::class );
+		$lookup->method( 'getRegistration' )->willReturn( null );
+
+		return $lookup;
 	}
 
 	private function createMockTempUserConfig( bool $autoCreateOnEdit ): TempUserConfig {
@@ -97,6 +104,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$lang,
 			$localizer,
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( false ),
 			$userPageData
 		);
@@ -133,6 +141,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$this->createMock( Language::class ),
 			$this->createMockLocalizer(),
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( false ),
 			[ 'html-items' => $htmlItems ]
 		);
@@ -165,6 +174,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$this->createMock( Language::class ),
 			$this->createMockLocalizer(),
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( false ),
 			[ 'html-items' => $htmlItems ]
 		);
@@ -201,6 +211,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$lang,
 			$localizer,
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( false ),
 			$userPageData
 		);
@@ -227,6 +238,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$this->createMock( Language::class ),
 			$this->createKeyEchoLocalizer(),
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( false ),
 			[]
 		);
@@ -248,6 +260,7 @@ class CitizenComponentUserInfoTest extends MediaWikiUnitTestCase {
 			$this->createMock( Language::class ),
 			$this->createKeyEchoLocalizer(),
 			$user,
+			$this->createMockRegistrationLookup(),
 			$this->createMockTempUserConfig( true ),
 			[]
 		);

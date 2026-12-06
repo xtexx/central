@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Audits Citizen's new-pipeline color tokens against Codex sources
+ * Audits Citizen's color tokens against Codex sources
  * across every MW version Citizen supports. Outputs a markdown report:
  * primitives table, semantics tables (light + dark), Codex primitive
  * history, documented deviations, and a drift summary.
@@ -23,12 +23,12 @@ const CACHE = join( __dirname, '.cache' );
 
 const NO_CACHE = process.argv.includes( '--no-cache' );
 
-const MW_BRANCHES = [ 'REL1_43', 'REL1_44', 'REL1_45', 'master' ];
+const MW_BRANCHES = [ 'REL1_47', 'master' ];
 const MW_REPO = 'wikimedia/mediawiki';
 const CODEX_REPO = 'wikimedia/design-codex';
 
-const CITIZEN_PRIMITIVES = join( ROOT, 'resources/skins.citizen.tokens.new/primitives-codex.less' );
-const CITIZEN_TOKENS_DIR = join( ROOT, 'resources/skins.citizen.tokens.new' );
+const CITIZEN_PRIMITIVES = join( ROOT, 'resources/skins.citizen.tokens/primitives-codex.less' );
+const CITIZEN_TOKENS_DIR = join( ROOT, 'resources/skins.citizen.tokens' );
 const DEVIATIONS_FILE = join( __dirname, 'codex-deviations.json' );
 
 // Names that count as a "primitive" — chain resolution stops here.
@@ -132,11 +132,12 @@ function parseCitizenPrimitives() {
 }
 
 function parseCitizenSemantics() {
-	// Parse every .less file in the new-token module directory except
-	// the entry (tokens.less) and the primitive files (already handled
-	// by parseCitizenPrimitives). Each category file emits at
-	// :root.citizen-v4 and is parsed for token declarations.
-	const SKIP = new Set( [ 'tokens.less', 'primitives-codex.less', 'primitives-citizen.less' ] );
+	// Parse every .less file in the token module directory except the
+	// entry (tokens.less), the primitive files (already handled by
+	// parseCitizenPrimitives) and the font-mode mixins, which hold font
+	// sizes rather than color tokens. Each category file is parsed for
+	// token declarations.
+	const SKIP = new Set( [ 'tokens.less', 'primitives-codex.less', 'primitives-citizen.less', 'font-modes.less' ] );
 	const files = readdirSync( CITIZEN_TOKENS_DIR )
 		.filter( name => name.endsWith( '.less' ) && !SKIP.has( name ) )
 		.map( name => join( CITIZEN_TOKENS_DIR, name ) );
@@ -545,7 +546,7 @@ function buildDriftSection( versions, codexData, citizenPrims, citizenSems, devi
 
 	lines.push( '\n## Drift summary\n' );
 	if ( issues.length === 0 ) {
-		lines.push( '_No drift detected. Citizen new pipeline mappings are aligned with the latest Codex._' );
+		lines.push( '_No drift detected. The Citizen token mappings are aligned with the latest Codex._' );
 	} else {
 		lines.push( ...issues );
 	}

@@ -1,6 +1,6 @@
 {
 	"name": "Citizen",
-	"version": "3.25.1",
+	"version": "4.0.0-alpha",
 	"author": [
 		"[https://www.mediawiki.org/wiki/User:Alistair3149 Alistair3149]",
 		"[https://www.mediawiki.org/wiki/User:Octfx Octfx]",
@@ -12,7 +12,7 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.43.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"attributes": {
 		"DarkMode": {
@@ -39,7 +39,8 @@
 				"UserGroupManager",
 				"UrlUtils",
 				"TempUserConfig",
-				"SpecialPageFactory"
+				"SpecialPageFactory",
+				"UserRegistrationLookup"
 			],
 			"optional_services": [
 				"MobileFrontend.Context"
@@ -48,7 +49,6 @@
 				{
 					"name": "citizen",
 					"responsive": true,
-					"supportsMwHeading": true,
 					"templateSectionLinks": "SectionLinks",
 					"toc": false,
 					"wrapSiteNotice": true,
@@ -153,7 +153,7 @@
 		},
 		"skins.citizen.tokens.new": {
 			"styles": [
-				"resources/skins.citizen.tokens.new/tokens.less"
+				"resources/skins.citizen.tokens/tokens.less"
 			]
 		},
 		"skins.citizen.styles": {
@@ -265,6 +265,7 @@
 				"resources/skins.citizen.scripts/deferUntilFrame.js"
 			],
 			"dependencies": [
+				"mediawiki.api",
 				"mediawiki.util"
 			]
 		},
@@ -299,10 +300,6 @@
 					]
 				},
 				{
-					"name": "resources/skins.citizen.preferences/config.json",
-					"callback": "MediaWiki\\Skins\\Citizen\\Hooks\\ResourceLoaderHooks::getCitizenPreferencesResourceLoaderConfig"
-				},
-				{
 					"name": "resources/skins.citizen.preferences/overrides.json",
 					"callback": "MediaWiki\\Skins\\Citizen\\Hooks\\ResourceLoaderHooks::getCitizenPreferencesOverrides"
 				}
@@ -329,17 +326,12 @@
 				"citizen-feature-image-dimming-1-label",
 				"citizen-feature-image-dimming-description",
 				"citizen-feature-image-dimming-name",
-				"citizen-feature-pure-black-0-label",
-				"citizen-feature-pure-black-1-label",
-				"citizen-feature-pure-black-description",
-				"citizen-feature-pure-black-name",
 				"citizen-preferences-font-size-sample",
 				"citizen-preferences-section-appearance",
 				"citizen-preferences-section-behavior",
 				"citizen-theme-black-label",
 				"citizen-theme-day-label",
 				"citizen-theme-name",
-				"citizen-theme-name-v4",
 				"citizen-theme-night-label",
 				"citizen-theme-os-label",
 				"preferences"
@@ -870,15 +862,10 @@
 			"+ext.cleanchanges.uls": "skinStyles/extensions/CleanChanges/ext.cleanchanges.uls.less",
 			"+ext.codeEditor.ace": "skinStyles/extensions/CodeEditor/ext.codeEditor.ace.less",
 			"+jquery.codeEditor": "skinStyles/extensions/CodeEditor/jquery.codeEditor.less",
-			"+ext.CodeMirror": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.less",
-			"+ext.CodeMirror.lib": "skinStyles/extensions/CodeMirror/ext.CodeMirror.lib.less",
+			"+ext.CodeMirror": "skinStyles/extensions/CodeMirror/ext.CodeMirror.less",
 			"+ext.CodeMirror.mode.mediawiki": "skinStyles/extensions/CodeMirror/codemirror.mediawiki.less",
-			"+ext.CodeMirror.v6": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.less",
-			"+ext.CodeMirror.v6.mode.mediawiki": "skinStyles/extensions/CodeMirror/codemirror.mediawiki.less",
-			"+ext.CodeMirror.v6.visualEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.visualEditor.less",
-			"+ext.CodeMirror.v6.WikiEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.WikiEditor.less",
-			"+ext.CodeMirror.visualEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.visualEditor.less",
-			"+ext.CodeMirror.WikiEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.v6.WikiEditor.less",
+			"+ext.CodeMirror.visualEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.visualEditor.less",
+			"+ext.CodeMirror.WikiEditor": "skinStyles/extensions/CodeMirror/ext.CodeMirror.WikiEditor.less",
 			"+ext.CommentStreams": "skinStyles/extensions/CommentStreams/ext.CommentStreams.less",
 			"+ext.datamaps.core": "skinStyles/extensions/DataMaps/ext.datamaps.core.less",
 			"+ext.datamaps.core.styles": "skinStyles/extensions/DataMaps/ext.datamaps.core.styles.less",
@@ -896,7 +883,6 @@
 			"+ext.flow.visualEditor": "skinStyles/extensions/Flow/ext.flow.visualEditor.less",
 			"+ext.flaggedRevs.basic": "skinStyles/extensions/FlaggedRevs/ext.flaggedRevs.basic.less",
 			"+ext.graph.styles": "skinStyles/extensions/Graph/ext.graph.styles.less",
-			"+ext.interwiki.specialpage": "skinStyles/extensions/Interwiki/ext.interwiki.specialpage.less",
 			"+ext.kartographer.style": "skinStyles/lib/leaflet/leaflet.less",
 			"+ext.Lingo": "skinStyles/extensions/Lingo/ext.Lingo.less",
 			"+ext.maps.leaflet.library": "skinStyles/lib/leaflet/leaflet.less",
@@ -1053,17 +1039,11 @@
 			"+mediawiki.special.userlogin.login.styles": "skinStyles/mediawiki/special/mediawiki.special.userlogin.login.styles.less",
 			"+mediawiki.special.userlogin.signup.styles": "skinStyles/mediawiki/special/mediawiki.special.userlogin.signup.styles.less",
 			"+mediawiki.special.upload": "skinStyles/mediawiki/special/mediawiki.special.upload.styles.less",
-			"+mediawiki.ui": "skinStyles/mediawiki/ui/mediawiki.ui.less",
-			"+mediawiki.ui.checkbox": "skinStyles/mediawiki/ui/mediawiki.ui.checkbox.less",
-			"+mediawiki.ui.radio": "skinStyles/mediawiki/ui/mediawiki.ui.radio.less",
-			"+mediawiki.ui.anchor": "skinStyles/mediawiki/ui/mediawiki.ui.anchor.less",
 			"+mediawiki.ui.button": "skinStyles/mediawiki/ui/mediawiki.ui.button.less",
-			"+mediawiki.ui.input": "skinStyles/mediawiki/ui/mediawiki.ui.input.less",
 			"+mediawiki.ui.icon": "skinStyles/mediawiki/ui/mediawiki.ui.icon.less",
 			"+mediawiki.diff.styles": "skinStyles/mediawiki/mediawiki.diff.styles.less",
 			"+mediawiki.filewarning": "skinStyles/mediawiki/mediawiki.filewarning.less",
 			"+mediawiki.htmlform.ooui.styles": "skinStyles/mediawiki/mediawiki.htmlform.ooui.styles.less",
-			"+mediawiki.legacy.shared": "skinStyles/mediawiki/mediawiki.legacy.shared.less",
 			"+mediawiki.page.gallery.styles": "skinStyles/mediawiki/mediawiki.page.gallery.styles.less",
 			"+mediawiki.rcfilters.filters.base.styles": "skinStyles/mediawiki/mediawiki.rcfilters.filters.base.styles.less",
 			"+mediawiki.rcfilters.highlightCircles.seenunseen.styles": "skinStyles/mediawiki/mediawiki.rcfilters.highlightCircles.seenunseen.styles.less",
@@ -1081,12 +1061,6 @@
 	},
 	"config_prefix": "wgCitizen",
 	"config": {
-		"ThemeDefault": {
-			"value": "auto",
-			"description": "Deprecated: set the skin-theme `default` in MediaWiki:Citizen-preferences.json instead; the JSON value wins when both are set. Default theme of the skin. Accepts 'auto', 'light', 'dark', or any theme value such as 'black' or a wiki-defined theme.",
-			"descriptionmsg": "citizen-config-themedefault",
-			"public": true
-		},
 		"ThemeColor": {
 			"value": "#0d0e12",
 			"description": "The theme color defined in the meta tag",
@@ -1205,7 +1179,7 @@
 		},
 		"Preview": {
 			"value": 0,
-			"description": "Version-scoped switch for the Citizen preview channel. Set to the upcoming major release number (currently 4) to preview it ahead of release — during this cycle that enables the new color token pipeline. 0 or any other value keeps the stable experience, so a stale setting never enrolls the wiki in a later cycle.",
+			"description": "Version-scoped switch for the Citizen preview channel. Set to the upcoming major release number (currently 5) to preview it ahead of release. 0 or any other value keeps the stable experience, so a stale setting never enrolls the wiki in a later cycle.",
 			"descriptionmsg": "citizen-config-preview",
 			"public": true
 		},

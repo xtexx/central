@@ -7,6 +7,7 @@ use MediaWiki\Debug\MWDebug;
 use MediaWiki\Exception\MWExceptionHandler;
 use MediaWiki\Logger\LegacySpi;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\Logger\Spi;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\TitleValue;
@@ -18,10 +19,17 @@ use Wikimedia\ObjectFactory\ObjectFactory;
  */
 class MWDebugTest extends MediaWikiIntegrationTestCase {
 
+	private Spi $originalSpi;
+
 	protected function setUp(): void {
-		$this->overrideConfigValue( MainConfigNames::DevelopmentWarnings, false );
+		$this->overrideConfigValues( [
+			MainConfigNames::DevelopmentWarnings => false,
+			// Make LegacyLogger forward messages to MWDebug, even without $wgDebugLogFile
+			MainConfigNames::DebugToolbar => true,
+		] );
 
 		// Ensure we're using a logger implementation that forwards to MWDebug.
+		$this->originalSpi = LoggerFactory::getProvider();
 		LoggerFactory::registerProvider( ObjectFactory::getObjectFromSpec( [
 			'class' => LegacySpi::class
 		] ) );
@@ -29,6 +37,11 @@ class MWDebugTest extends MediaWikiIntegrationTestCase {
 		parent::setUp();
 		/** Clear log before each test */
 		MWDebug::clearLog();
+	}
+
+	protected function tearDown(): void {
+		LoggerFactory::registerProvider( $this->originalSpi );
+		parent::tearDown();
 	}
 
 	public static function setUpBeforeClass(): void {
