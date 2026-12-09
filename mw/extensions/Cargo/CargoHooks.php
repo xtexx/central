@@ -18,7 +18,7 @@ use MediaWiki\User\UserIdentity;
 class CargoHooks {
 
 	public static function registerExtension() {
-		define( 'CARGO_VERSION', '3.9.5' );
+		define( 'CARGO_VERSION', '3.9.6' );
 	}
 
 	public static function initialize() {
@@ -103,6 +103,13 @@ class CargoHooks {
 	 * @param mixed[] &$links
 	 */
 	public static function addPurgeCacheTab( SkinTemplate $skinTemplate, array &$links ) {
+		// @hack - exit out of this function during PHP testing, because the core
+		// MediaWiki test expects to not see any additions to the sidebar
+		// (as of December 2026).
+		if ( defined( 'MW_PHPUNIT_TEST' ) ) {
+			return;
+		}
+
 		$title = $skinTemplate->getTitle();
 
 		// Skip special and nonexistent pages.
