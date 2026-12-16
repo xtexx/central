@@ -258,6 +258,7 @@ xvGrantPermission('upload_by_url', ['sysop', 'staff', 'autoconfirmed']);
 $wgUploadDirectory = "/var/lib/mediawiki/images/$xvWikiID";
 $xvUseSelfHostedImages = false;
 $wgHashedUploadDirectory = true;
+$wgEnableChunkedUploads = true;
 $wgSVGConverter = 'ImageMagick';
 $wgFileExtensions = array_merge($wgFileExtensions, [
 	'svg',
