@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.2.0
+
+### Breaking changes
+
+- Remove `wrapclass` and both unscoping settings. Existing tags use normal TemplateStyles scoping.
+- If you enabled unscoping, follow the [upgrade steps](README.md#upgrade-from-31-or-earlier)
+  to migrate site CSS and clear cached pages and site notices.
+
+### Compatibility
+
+- Avoid version-specific TemplateStyles hook APIs.
+
+## 3.1.0
+
+> ⚠️ If `$wgTemplateStylesExtenderEnableUnscopingSupport` is enabled, clear cached site notices
+> on upgrade or wait up to ten minutes for them to expire.
+
+### Security fixes
+
+- Interface messages keep normal CSS scoping when `$wgAllowSiteCSSOnRestrictedPages` is false.
+  This prevents a cached site notice from bringing unscoped CSS onto restricted pages such as
+  login.
+- `wrapclass` respects each page's style restrictions. Explicitly enabling site CSS on
+  restricted pages still allows unscoped interface-message CSS when the page permits it.
+
 ## 3.0.0
 
 > ⚠️ **Requires MediaWiki 1.43.9 or newer.** Support for css-sanitizer 5.5.0 is dropped, and
