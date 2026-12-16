@@ -202,12 +202,12 @@ class CargoExport extends UnlistedSpecialPage {
 				$curEvent = [
 					// Get first field for the title - not
 					// necessarily the page name.
-					'title' => $eventTitle,
+					'title' => htmlspecialchars( $eventTitle ),
 					'start' => $eventStart,
 					'end' => $eventEnd,
-					'color' => $eventColor,
-					'textColor' => $eventTextColor,
-					'description' => $eventDescription
+					'color' => htmlspecialchars( $eventColor ),
+					'textColor' => htmlspecialchars( $eventTextColor ),
+					'description' => htmlspecialchars( $eventDescription )
 				];
 				if ( array_key_exists( '_pageName', $queryResult ) ) {
 					$title = Title::newFromText( $queryResult['_pageName'] );
@@ -223,7 +223,7 @@ class CargoExport extends UnlistedSpecialPage {
 			}
 		}
 
-		print json_encode( $displayedArray );
+		print json_encode( $displayedArray, JSON_HEX_TAG | JSON_HEX_QUOT );
 	}
 
 	/**
@@ -274,7 +274,7 @@ class CargoExport extends UnlistedSpecialPage {
 
 				$data = [
 					'id' => $eventID,
-					'text' => $eventTitle,
+					'text' => htmlspecialchars( urldecode( $eventTitle ) ),
 					'start_date' => $eventStart,
 					'end_date' => $eventEnd,
 					'duration' => $eventDuration
@@ -428,7 +428,7 @@ class CargoExport extends UnlistedSpecialPage {
 					if ( trim( $fieldValue ?? '' ) == '' ) {
 						continue;
 					}
-					$eventDescription .= "<strong>$fieldName:</strong> $fieldValue<br />\n";
+					$eventDescription .= Html::element( 'strong', [], "$fieldName:" ) . " $fieldValue<br />\n";
 				}
 
 				if ( array_key_exists( 'name', $queryResult ) ) {
