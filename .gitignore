@@ -16,3 +16,5 @@ matterbridge.toml
 .DS_Store
 *~
 \#*#
+
+/out
