@@ -20,6 +20,9 @@ ReplaceMessages = [
 ReplaceNicks = []
 ExtractNicks = []
 
+MediaDownloadPath = "/home/xtex/public_html/bridgebot-fwd"
+MediaServerDownload = "https://tilde.green/~xtex/bridgebot-fwd"
+
 [irc]
 [irc.libera]
 Label = "I"
