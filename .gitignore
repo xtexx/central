@@ -18,3 +18,4 @@ matterbridge.toml
 \#*#
 
 /out
+/.env

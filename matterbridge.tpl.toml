@@ -1,0 +1,90 @@
+[general]
+IgnoreFailureOnStart = true
+RemoteNickFormat = "[{LABEL}] <{NICK}> "
+
+MediaDownloadBlacklist = [".html$", ".htm$"]
+ReplaceMessages = [
+    [
+        "//!nofwd .*?//",
+        "//!nofwd ...//",
+    ],
+    [
+        "/\\*!nofwd .*?\\*/",
+        "/*!nofwd ...*/",
+    ],
+    [
+        "^!nofwd.*",
+        "",
+    ],
+]
+ReplaceNicks = []
+ExtractNicks = []
+
+[irc]
+[irc.libera]
+Label = "I"
+Server = "irc.ea.libera.chat:6697"
+Nick = "xtex-bridge"
+UseSASL = true
+UseTLS = true
+NickServNick = "xtex-bridge"
+NickServPassword = "${LIBERA_CHAT_PASSWORD}"
+
+ColorNicks = true
+MessageDelay = 400
+NoSendJoinPart = true
+StripMarkdown = false
+MessageSplit = true
+MessageLength = 300
+
+[matrix]
+[matrix.tchncs]
+Label = "M"
+Server = "https://tchncs.de"
+Login = "xtexbridge"
+Password = "${TCHNCS_DE_PASSWORD}"
+SessionFile = "matrix_store.db"
+PickleKey = "${TCHNCS_DE_PICKLE_KEY}"
+RecoveryKey = "${TCHNCS_DE_RECOVERY_KEY}"
+MxID = "@xtexbridge:tchncs.de"
+Token = "${TCHNCS_DE_TOKEN}"
+DeviceID = "${TCHNCS_DE_DEVICE_ID}"
+
+UseUserName = false
+Charset = "utf-8"
+
+[telegram]
+[telegram.bot]
+Label = "T"
+Token = "${TELEGRAM_BOT_TOKEN}"
+
+MediaConvertTgs = "webp"
+MediaConvertWebPToPNG = false
+MessageFormat = ""
+QuoteDisable = false
+QuoteLengthLimit = 128
+DisableWebPagePreview = true
+
+[discord]
+[discord.xtex]
+Label = "D"
+Token = "${DISCORD_BOT_TOKEN}"
+Server = "895905824239669258"
+AutoWebhooks = true
+PreserveThreading = true
+
+CustomStatus = "Bridging your chats"
+AllowMention = ["everyone", "roles", "users"]
+ShowEmbeds = true
+QuoteDisable = false
+QuoteLengthLimit = 128
+
+[[gateway]]
+name = "xtex-corner"
+enable = true
+inout = [
+    { account = "irc.libera", channel = "#xtex", options = { key = "FriendshipIsMagic" } },
+    { account = "matrix.tchncs", channel = "!MPmZLg0ks79An3ehGVs99bXmg3GyoZCZyZlIWp3lB6I" },
+    { account = "telegram.bot", channel = "-1001801946868" },
+    { account = "discord.xtex", channel = "ID:1045859678342611026" },
+]

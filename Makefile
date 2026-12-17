@@ -32,9 +32,10 @@ CGO_CFLAGS		:= -flto -ffunction-sections -fdata-sections -O3
 CGO_CXXFLAGS	:= $(CGO_CFLAGS) -std=c++17 -include functional -include iterator -include memory
 
 .PHONY: all clean
-all: $(addprefix $(OUT_DIR)/matterbridge.,$(ARCHS))
+ALL_TARGETS		:= $(addprefix $(OUT_DIR)/matterbridge.,$(ARCHS)) $(OUT_DIR)/matterbridge.toml
+all: $(ALL_TARGETS)
 clean:
-	rm -f $(addprefix $(OUT_DIR)/matterbridge.,$(ARCHS))
+	rm -f $(ALL_TARGETS)
 
 define prepare_arch
 CC_$(1) ?= $(ZIG) cc -target $(ZIG_TARGET_$(1))
@@ -57,3 +58,8 @@ $(OUT_DIR)/matterbridge.$(1): Makefile
 endef
 
 $(foreach arch,$(ARCHS),$(eval $(call build_arch,$(arch))))
+
+$(OUT_DIR)/matterbridge.toml: matterbridge.tpl.toml .env Makefile
+	@echo "==> Generating configuration file"
+	@set -a && eval "$$(yq -p toml -o shell .env)" && set +a && \
+	yq '(.. | select(tag == "!!str")) |= envsubst' $< > $@
