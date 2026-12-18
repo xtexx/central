@@ -91,3 +91,11 @@ inout = [
     { account = "telegram.bot", channel = "-1001801946868" },
     { account = "discord.xtex", channel = "ID:1045859678342611026" },
 ]
+
+[[gateway]]
+name = "chitang-private"
+enable = true
+inout = [
+    { account = "matrix.tchncs", channel = "${CHITANG_GROUP_MATRIX}" },
+    { account = "telegram.bot", channel = "${CHITANG_GROUP_TG}" },
+]
