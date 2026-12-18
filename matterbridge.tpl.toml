@@ -24,6 +24,7 @@ MediaDownloadPath = "/home/xtex/public_html/bridgebot-fwd"
 MediaServerDownload = "https://tilde.green/~xtex/bridgebot-fwd"
 
 MediaDownloadSize = 5242880 # 5 MiB
+PreserveThreading = true
 
 [irc]
 [irc.libera]
