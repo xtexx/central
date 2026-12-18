@@ -25,6 +25,7 @@ MediaServerDownload = "https://tilde.green/~xtex/bridgebot-fwd"
 
 MediaDownloadSize = 5242880 # 5 MiB
 PreserveThreading = true
+MediaConvertTgs = "webp"
 
 [irc]
 [irc.libera]
@@ -59,12 +60,13 @@ DeviceID = "${TCHNCS_DE_DEVICE_ID}"
 UseUserName = false
 Charset = "utf-8"
 
+TelegramStickerImportToken = "${TELEGRAM_BOT_TOKEN}"
+
 [telegram]
 [telegram.bot]
 Label = "T"
 Token = "${TELEGRAM_BOT_TOKEN}"
 
-MediaConvertTgs = "webp"
 MediaConvertWebPToPNG = false
 MessageFormat = ""
 QuoteDisable = false
@@ -84,6 +86,13 @@ AllowMention = ["everyone", "roles", "users"]
 ShowEmbeds = true
 QuoteDisable = false
 QuoteLengthLimit = 128
+
+[[gateway]]
+name = "sandbox"
+enable = true
+inout = [
+    { account = "matrix.tchncs", channel = "!8wvzXgHnmVYSseAvFtUEMsuXpWcTVewvEIGIs2oUecA" },
+]
 
 [[gateway]]
 name = "xtex-corner"
