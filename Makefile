@@ -25,7 +25,7 @@ GOARCH_riscv64			:= riscv64
 # GO options
 TAGS			:= goolm,cgolottie,nomsteams,nozulip,nowhatsappmulti,novk,nomattermost,nomastodon,norocketchat,nostoat,nofluxer,nonctalk,noslack,nomumble
 EXTLDFLAGS		:= -static -Wl,--gc-sections -flto
-LDFLAGS			:= -linkmode external -extldflags '$(EXTLDFLAGS)'
+LDFLAGS			:= -linkmode external -extldflags '$(EXTLDFLAGS)' -w
 LDFLAGS			+= -X github.com/matterbridge-org/matterbridge/version.GitHash=$(shell git log --pretty=format:'%h' -n 1)
 CGO_CFLAGS		:= -flto -ffunction-sections -fdata-sections -O3
 # Note: addressing with compile errors from github.com/Benau/go_rlottie by including headers
