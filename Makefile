@@ -31,11 +31,12 @@ CGO_CFLAGS		:= -flto -ffunction-sections -fdata-sections -O3
 # Note: addressing with compile errors from github.com/Benau/go_rlottie by including headers
 CGO_CXXFLAGS	:= $(CGO_CFLAGS) -std=c++17 -include functional -include iterator -include memory
 
-.PHONY: all clean
-ALL_TARGETS		:= $(addprefix $(OUT_DIR)/matterbridge.,$(ARCHS)) $(OUT_DIR)/matterbridge.toml
+.PHONY: default all clean $(addprefix build-,$(ARCHS))
+ALL_TARGETS		:= $(addprefix build-,$(ARCHS)) $(OUT_DIR)/matterbridge.toml
+default: build-amd64 $(OUT_DIR)/matterbridge.toml
 all: $(ALL_TARGETS)
 clean:
-	rm -f $(ALL_TARGETS)
+	rm -f $(OUT_DIR)
 
 define prepare_arch
 CC_$(1) ?= $(ZIG) cc -target $(ZIG_TARGET_$(1))
@@ -45,7 +46,7 @@ endef
 $(foreach arch,$(ARCHS),$(eval $(call prepare_arch,$(arch))))
 
 define build_arch
-$(OUT_DIR)/matterbridge.$(1): Makefile
+build-$(1):
 	@echo "==> Building $$@ ($(ZIG_TARGET_$(1)))"
 	@mkdir -p $(OUT_DIR)
 	CC="$(CC_$(1))" LD="$(CC_$(1))" CXX="$(CXX_$(1))" \
@@ -54,12 +55,12 @@ $(OUT_DIR)/matterbridge.$(1): Makefile
 	$(GO) build \
 		-ldflags "$(LDFLAGS)" \
 		-tags "$(TAGS)" \
-		-o "$$@"
+		-o "$(OUT_DIR)/matterbridge.$(1)"
 endef
 
 $(foreach arch,$(ARCHS),$(eval $(call build_arch,$(arch))))
 
-$(OUT_DIR)/matterbridge.toml: matterbridge.tpl.toml .env Makefile
+$(OUT_DIR)/matterbridge.toml: matterbridge.tpl.toml .env
 	@echo "==> Generating configuration file"
 	@set -a && eval "$$(yq -p toml -o shell .env)" && set +a && \
 	yq '(.. | select(tag == "!!str")) |= envsubst' $< > $@
