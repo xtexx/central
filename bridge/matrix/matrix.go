@@ -644,6 +644,53 @@ func (b *Bmatrix) handleAttachment(ev *event.Event, rmsg config.Message) bool {
 	return true
 }
 
+func (b *Bmatrix) handleTelegramStickerCommand(ctx context.Context, ev *event.Event, rmsg config.Message) bool {
+	tgToken := b.GetString("TelegramStickerImportToken")
+	if tgToken == "" {
+		return false
+	}
+	// Check command prefix
+	source, found := strings.CutPrefix(rmsg.Text, "!import-tg-stickers ")
+	if !found {
+		return false
+	}
+
+	// Check sender permission
+	// Note: Cannot call client.StateEvent(..., event.StatePowerLevels) here because it does not fill
+	//       in powerLevels.CreateEvent
+	roomStates, err := b.mc.State(ctx, ev.RoomID)
+	if err != nil {
+		b.Log.Errorf("Unable to get power levels of %s to check Telegram stickers import: %#v", ev.RoomID, err)
+		return false
+	}
+	powerLevels := roomStates[event.StatePowerLevels][""].Content.AsPowerLevels()
+	userLevel := powerLevels.GetUserLevel(ev.Sender)
+	stateLevel := powerLevels.GetEventLevel(event.StateImagePack)
+	if userLevel < stateLevel {
+		log := fmt.Sprintf("User '%s' does not have power to edit room sticker pack, %d < %d", ev.Sender.String(), userLevel, stateLevel)
+		b.Log.Info(log)
+		b.mc.SendNotice(ctx, ev.RoomID, log)
+		return true
+	}
+	selfLevel := powerLevels.GetUserLevel(b.UserID)
+	if selfLevel < stateLevel {
+		log := fmt.Sprintf("This bot does not have power to edit room sticker pack, %d < %d", selfLevel, stateLevel)
+		b.Log.Info(log)
+		b.mc.SendNotice(ctx, ev.RoomID, log)
+		return true
+	}
+
+	// Import sticker pack
+	err = b.importTelegramStickerPack(ctx, ev.RoomID, tgToken, source)
+	if err != nil {
+		b.Log.Errorf("%#v", err)
+		b.mc.SendNotice(ctx, ev.RoomID, "Failed to import sticker pack from Telegram")
+		return true
+	}
+	b.mc.SendNotice(ctx, ev.RoomID, "Successfully imported sticker pack from Telegram")
+	return true
+}
+
 func (b *Bmatrix) handleMemberChange(ctx context.Context, ev *event.Event) {
 	b.Log.Debugf("== Receiving member change event: %#v", ev)
 	// Update the displayname on join messages, according to https://matrix.org/docs/spec/client_server/r0.6.1#events-on-change-of-profile-information
@@ -845,6 +892,11 @@ func (b *Bmatrix) handleMessageEvent(ctx context.Context, ev *event.Event) {
 
 	// Is it a reply?
 	if b.handleReply(ev, rmsg) {
+		return
+	}
+
+	// Is it a Telegram sticker import command?
+	if b.handleTelegramStickerCommand(ctx, ev, rmsg) {
 		return
 	}
 
