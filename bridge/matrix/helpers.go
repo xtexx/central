@@ -139,7 +139,14 @@ func handleError(err error) *httpError {
 	return &httpErr
 }
 
-func (b *Bmatrix) containsAttachment(content event.Content) bool {
+func (b *Bmatrix) containsAttachment(ev *event.Event) bool {
+	// Include sticker events
+	if ev.Type == event.EventSticker {
+		return true
+	}
+
+	content := ev.Content
+
 	// Skip empty messages
 	if content.AsMessage().MsgType == "" {
 		return false

@@ -544,6 +544,7 @@ func (b *Bmatrix) handlematrix() {
 	})
 	syncer.OnEventType(event.EventRedaction, b.handleRedactionEvent)
 	syncer.OnEventType(event.EventMessage, b.handleMessageEvent)
+	syncer.OnEventType(event.EventSticker, b.handleMessageEvent)
 	syncer.OnEventType(event.StateMember, b.handleMemberChange)
 	go func() {
 		for {
@@ -626,13 +627,13 @@ func (b *Bmatrix) handleReply(ev *event.Event, rmsg config.Message) bool {
 }
 
 func (b *Bmatrix) handleAttachment(ev *event.Event, rmsg config.Message) bool {
-	if !b.containsAttachment(ev.Content) {
+	if !b.containsAttachment(ev) {
 		return false
 	}
 
 	go func() {
 		// File download is processed in the background to avoid stalling
-		err := b.handleDownloadFile(&rmsg, ev.Content)
+		err := b.handleDownloadFile(&rmsg, ev)
 		if err != nil {
 			b.Log.Errorf("%#v", err)
 			return
@@ -918,12 +919,14 @@ func (b *Bmatrix) handleMessageEvent(ctx context.Context, ev *event.Event) {
 }
 
 // handleDownloadFile handles file download
-func (b *Bmatrix) handleDownloadFile(rmsg *config.Message, content event.Content) error {
+func (b *Bmatrix) handleDownloadFile(rmsg *config.Message, ev *event.Event) error {
 	var (
-		ok                        bool
-		url, name, msgtype, mtype string
-		info                      map[string]any
+		ok               bool
+		url, name, mtype string
+		info             map[string]any
 	)
+
+	content := ev.Content
 
 	rmsg.Extra = make(map[string][]any)
 
@@ -944,9 +947,9 @@ func (b *Bmatrix) handleDownloadFile(rmsg *config.Message, content event.Content
 	}
 	// The attachment caption is the raw, unadultered message body
 	caption := name
-
-	if msgtype, ok = content.Raw["msgtype"].(string); !ok {
-		return fmt.Errorf("msgtype isn't a %T", msgtype)
+	// For stickers, replace file name with "sticker.xxx" so emojis won't appear in the name
+	if ev.Type == event.EventSticker {
+		name = "sticker"
 	}
 
 	if mtype, ok = info["mimetype"].(string); !ok {
