@@ -1,4 +1,98 @@
 #!/usr/bin/env bash
+# Bundled with "bpm bundle". Change the original script and bundle it
+# again instead of editing this file.
+#
+# Bundled packages, in load order:
+#
+#   sourced 1.0.0
+#     source: https://github.com/bpm-rocks/sourced/archive/refs/tags/1.0.0.tar.gz
+#     sha256: 54b932247db8f27204c4c7ebe2e15cdd8da0c7565576d73a27b39eb2c33b684d
+#
+#   mo 4.1.1
+#     source: this project
+
+#
+# Mo: Mustache templates in pure Bash. This is the `mo` command.
+#
+# Licensed under the MIT license. See LICENSE.md.
+# See https://github.com/tests-always-included/mo
+#
+# This is the entry file of the command. The `mo` file at the top of the
+# repository is built from it with `bpm run build` (`bpm bundle`), which
+# replaces the two `bpm::include` lines with the sourced library and libmo,
+# so the built file works on its own, without bpm.
+#
+# Running the built file runs mo. Sourcing it only defines the functions and
+# variables, as sourcing libmo does.
+
+# libmo disables these for the whole file, but in the built file its
+# directive comes after other code, so it is repeated here:
+# SC2030/SC2031 - variables modified in a subshell (mo runs in one on purpose).
+# shellcheck disable=SC2030,SC2031
+
+
+# --- bpm bundle: sourced 1.0.0, libsourced ---
+#!/usr/bin/env bash
+# Tells whether a Bash file was sourced or run as a program. This file only
+# defines a function, so it can be sourced directly, included with bpm, or
+# copied into a script made with "bpm bundle".
+
+
+# Succeeds (returns 0) when the code calling it belongs to a file that was
+# sourced, and fails (returns 1) when that file is the program being run.
+#
+# It walks the FUNCNAME stack. Sourcing a file adds a "source" frame; the
+# program that Bash runs sits on Bash's own bottom "main" frame. The nearest
+# of the two wins, so the answer is about the file that holds the calling
+# code, even from inside functions.
+#
+# Examples
+#
+#   main() {
+#       echo "Hello"
+#   }
+#
+#   sourced::isSourced || main "$@"
+#
+# Returns 0 when sourced, 1 when run.
+sourced::isSourced() {
+    local i=1 last=$((${#FUNCNAME[@]} - 1))
+
+    while [[ "$i" -le "$last" ]]; do
+        case "${FUNCNAME[$i]}" in
+            source)
+                return 0
+                ;;
+
+            main)
+                # Only Bash's own bottom frame counts, not a user function
+                # named "main".
+                [[ "$i" -eq "$last" ]] && return 1
+                ;;
+        esac
+
+        i=$((i + 1))
+    done
+
+    # No file frame, such as "bash < script": being run.
+    return 1
+}
+
+# --- bpm bundle: end of bundled libraries ---
+
+# --- bpm bundle: mo 4.1.1, libmo ---
+#!/usr/bin/env bash
+#
+# Mo: Mustache templates in pure Bash. This is the library.
+#
+# This file only defines the mo function, its helpers and the MO_VERSION and
+# MO_ORIGINAL_COMMAND variables; loading it runs nothing. Load it with
+# `bpm::include mo` or source it directly, then call `mo`. The `mo` command at
+# the top of the repository is built from src/mo with `bpm run build`, which
+# puts this file inside it.
+#
+# The lines starting with "#/" are the --help message. mo::usage reads them
+# from the file that defined these functions (MO_ORIGINAL_COMMAND).
 #
 #/ Mo is a mustache template rendering software written in bash.  It inserts
 #/ environment variables into templates.
@@ -28,7 +122,7 @@
 #/          Fail when a function returns a non-zero status code instead of
 #/          silently ignoring it. Alternately, set MO_FAIL_ON_FUNCTION to a
 #/          non-empty value.
-#/    -f, --fail-on-file
+#/    -f, -p, --fail-on-file
 #/          Fail when a file (from command-line or partial) does not exist.
 #/          Alternately, set MO_FAIL_ON_FILE to a non-empty value.
 #/    -e, --false
@@ -82,8 +176,7 @@
 #/     met, then this will be reset to $'\n'.
 #/ MO_UNPARSED - Template content yet to make it through the parser.
 #/
-#/ Mo is under a MIT style licence with an additional non-advertising clause.
-#/ See LICENSE.md for the full text.
+#/ Mo is under the MIT license. See LICENSE.md for the full text.
 #/
 #/ This is open source!  Please feel free to contribute.
 #/
@@ -143,7 +236,7 @@ mo() (
                         MO_FAIL_ON_FUNCTION=true
                         ;;
 
-                    -p | --fail-on-file)
+                    -f | -p | --fail-on-file)
                         MO_FAIL_ON_FILE=true
                         ;;
 
@@ -293,7 +386,7 @@ mo::errorNear() {
 
     mo::escape moEscaped "${2:0:40}"
     echo "ERROR: $1" >&2
-    echo "ERROR STARTS NEAR: $moEscaped"
+    echo "ERROR STARTS NEAR: $moEscaped" >&2
     exit "${3:-1}"
 }
 
@@ -550,7 +643,9 @@ mo::parseInternal() {
                     ;;
 
                 '>'*)
-                    #: Load partial - get name of file relative to cwd
+                    #: Load partial - the name is relative to the directory
+                    #: of the file that includes it (the current directory
+                    #: for stdin); see mo::parsePartial
                     mo::parsePartial
                     ;;
 
@@ -594,11 +689,18 @@ mo::parseInternal() {
 #
 # Returns nothing
 mo::parseBlock() {
-    local moInvertBlock moTokens moTokensString
+    local moInvertBlock moTokens moTokensString moOpenTag moNear moUnparsed
 
     moInvertBlock=$1
+    #: Keep the opening tag for error messages: where it starts and how it is
+    #: written, such as {{#name}}.
+    moNear="$MO_OPEN_DELIMITER${MO_UNPARSED:0:40}"
+    moOpenTag=${MO_UNPARSED:0:1}
     MO_UNPARSED=${MO_UNPARSED:1}
+    moUnparsed=$MO_UNPARSED
     mo::tokenizeTagContents moTokens "$MO_CLOSE_DELIMITER"
+    mo::trimWhitespace moUnparsed "${moUnparsed:0:$((${#moUnparsed} - ${#MO_UNPARSED}))}"
+    moOpenTag="$MO_OPEN_DELIMITER$moOpenTag$moUnparsed$MO_CLOSE_DELIMITER"
     MO_UNPARSED=${MO_UNPARSED#"$MO_CLOSE_DELIMITER"}
     mo::tokensToString moTokensString "${moTokens[@]:1}"
     mo::debug "Parsing block: $moTokensString"
@@ -607,12 +709,17 @@ mo::parseBlock() {
         mo::standaloneProcess
     fi
 
-    if [[ "${moTokens[1]}" == "NAME" ]] && mo::isFunction "${moTokens[2]}"; then
-        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
-    elif [[ "${moTokens[1]}" == "NAME" ]] && mo::isArray "${moTokens[2]}"; then
-        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
+    #: Evaluate parenthesis and braces first, so a computed name, such as
+    #: ("URL." .), is a NAME token with the resulting name. The closing tag
+    #: still has to match the original tokens (moTokensString).
+    mo::evaluateCommandTokens moTokens "${moTokens[@]:1}"
+
+    if [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isFunction "${moTokens[1]}"; then
+        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" "${moTokens[@]}"
+    elif [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isArray "${moTokens[1]}"; then
+        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" "${moTokens[@]}"
     else
-        mo::parseBlockValue "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
+        mo::parseBlockValue "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" ${moTokens[@]+"${moTokens[@]}"}
     fi
 }
 
@@ -620,18 +727,23 @@ mo::parseBlock() {
 # Internal: Handle parsing a block whose first argument is a function
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockFunction() {
-    local moTarget moInvertBlock moTokens moTemp moUnparsed moTokensString
+    local moTarget moInvertBlock moTokens moTemp moUnparsed moTokensString moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block function: $moTokensString"
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     #: Pass unparsed content to the function.
     #: Keep the updated delimiters if they changed.
 
@@ -647,20 +759,25 @@ mo::parseBlockFunction() {
 # Internal: Handle parsing a block whose first argument is an array
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockArray() {
-    local moInvertBlock moTokens moResult moArrayName moArrayIndexes moArrayIndex moTemp moUnparsed moOpenDelimiterBefore moCloseDelimiterBefore moOpenDelimiterAfter moCloseDelimiterAfter moParsed moTokensString moCurrent
+    local moInvertBlock moTokens moResult moArrayName moArrayIndexes moArrayIndex moTemp moUnparsed moOpenDelimiterBefore moCloseDelimiterBefore moOpenDelimiterAfter moCloseDelimiterAfter moParsed moTokensString moCurrent moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block array: $moTokensString"
     moOpenDelimiterBefore=$MO_OPEN_DELIMITER
     moCloseDelimiterBefore=$MO_CLOSE_DELIMITER
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     moOpenDelimiterAfter=$MO_OPEN_DELIMITER
     moCloseDelimiterAfter=$MO_CLOSE_DELIMITER
     moArrayName=${moTokens[1]}
@@ -708,20 +825,25 @@ mo::parseBlockArray() {
 # Internal: Handle parsing a block whose first argument is a value
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockValue() {
-    local moInvertBlock moTokens moResult moUnparsed moOpenDelimiterBefore moOpenDelimiterAfter moCloseDelimiterBefore moCloseDelimiterAfter moParsed moTemp moTokensString moCurrent
+    local moInvertBlock moTokens moResult moUnparsed moOpenDelimiterBefore moOpenDelimiterAfter moCloseDelimiterBefore moCloseDelimiterAfter moParsed moTemp moTokensString moCurrent moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block value: $moTokensString"
     moOpenDelimiterBefore=$MO_OPEN_DELIMITER
     moCloseDelimiterBefore=$MO_CLOSE_DELIMITER
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     moOpenDelimiterAfter=$MO_OPEN_DELIMITER
     moCloseDelimiterAfter=$MO_CLOSE_DELIMITER
 
@@ -783,7 +905,10 @@ mo::parsePartial() {
 
     mo::debug "Parsing partial: $moFilename"
 
-    #: Execute in subshell to preserve current cwd and environment
+    #: Execute in subshell to preserve current cwd and environment. The
+    #: subshell changes to the partial's directory, so partials that it
+    #: includes are found relative to it. Files named on the command line are
+    #: loaded as partials (see mo::content), so the same applies to them.
     moResult=$(
         #: It would be nice to remove `dirname` and use a function instead,
         #: but that is difficult when only given filenames.
@@ -904,25 +1029,39 @@ mo::parseValue() {
 mo::isFunction() {
     local moFunctionName
 
-    for moFunctionName in "${MO_FUNCTION_CACHE_HIT[@]}"; do
-        if [[ "$moFunctionName" == "$1" ]]; then
-            return 0
-        fi
-    done
+    # Need to test for the array length, otherwise Mac will report an
+    # unbound variable
+    if [[ "${#MO_FUNCTION_CACHE_HIT[@]}" -gt 0 ]]; then
+        for moFunctionName in "${MO_FUNCTION_CACHE_HIT[@]}"; do
+            if [[ "$moFunctionName" == "$1" ]]; then
+                return 0
+            fi
+        done
+    fi
 
-    for moFunctionName in "${MO_FUNCTION_CACHE_MISS[@]}"; do
-        if [[ "$moFunctionName" == "$1" ]]; then
-            return 1
-        fi
-    done
+    if [[ "${#MO_FUNCTION_CACHE_MISS[@]}" -gt 0 ]]; then
+        for moFunctionName in "${MO_FUNCTION_CACHE_MISS[@]}"; do
+            if [[ "$moFunctionName" == "$1" ]]; then
+                return 1
+            fi
+        done
+    fi
 
     if declare -F "$1" &> /dev/null; then
-        MO_FUNCTION_CACHE_HIT=( ${MO_FUNCTION_CACHE_HIT[@]+"${MO_FUNCTION_CACHE_HIT[@]}"} "$1" )
+        if [[ "${#MO_FUNCTION_CACHE_HIT[@]}" -gt 0 ]]; then
+            MO_FUNCTION_CACHE_HIT=( ${MO_FUNCTION_CACHE_HIT[@]+"${MO_FUNCTION_CACHE_HIT[@]}"} "$1" )
+        else
+            MO_FUNCTION_CACHE_HIT=( "$1" )
+        fi
 
         return 0
     fi
 
-    MO_FUNCTION_CACHE_MISS=( ${MO_FUNCTION_CACHE_MISS[@]+"${MO_FUNCTION_CACHE_MISS[@]}"} "$1" )
+    if [[ "${#MO_FUNCTION_CACHE_MISS[@]}" -gt 0 ]]; then
+        MO_FUNCTION_CACHE_MISS=( ${MO_FUNCTION_CACHE_MISS[@]+"${MO_FUNCTION_CACHE_MISS[@]}"} "$1" )
+    else
+        MO_FUNCTION_CACHE_MISS=( "$1" )
+    fi
 
     return 1
 }
@@ -968,22 +1107,26 @@ mo::isArray() {
 #
 # Returns true (0) if everything was ok, 1 if there's any condition that fails.
 mo::isArrayIndexValid() {
-    local moDeclare moTest
+    local moDeclare moTest moIndex
 
-    moDeclare=$(declare -p "$1")
+    moDeclare=$(declare -p "$1" 2> /dev/null) || return 1
     moTest=""
+    moIndex=$2
 
+    #: The index comes from the template. It is passed to eval as a variable
+    #: reference ($moIndex), never as text, so it is not run as code. $1 is
+    #: safe: declare -p only succeeds for a real variable name.
     if [[ "${moDeclare:0:10}" == "declare -a" ]]; then
         #: Numerically indexed array - must check if the index looks like a
         #: number because using a string to index a numerically indexed array
         #: will appear like it worked.
-        if [[ "$2" == "0" ]] || [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+        if [[ "$moIndex" == "0" ]] || [[ "$moIndex" =~ ^[1-9][0-9]*$ ]]; then
             #: Index looks like a number
-            eval "moTest=\"\${$1[$2]+ok}\""
+            eval "moTest=\"\${$1[\$moIndex]+ok}\""
         fi
     elif [[ "${moDeclare:0:10}" == "declare -A" ]]; then
         #: Associative array
-        eval "moTest=\"\${$1[$2]+ok}\""
+        eval "moTest=\"\${$1[\$moIndex]+ok}\""
     fi
 
     if [[ -n "$moTest" ]]; then
@@ -994,33 +1137,62 @@ mo::isArrayIndexValid() {
 }
 
 
-# Internal: Determine if a variable is assigned, even if it is assigned an empty
-# value.
-#
-# $1 - Variable name to check.
-#
-# Can not use logic like this in case invalid variable names are passed.
-#     [[ "${!1-a}" == "${!1-b}" ]]
-#
-# Using logic like this gives false positives.
-#     [[ -v "$a" ]]
-#
-# Declaring a variable is not the same as assigning the variable.
-#     export x
-#     declare -p x   # Output: declare -x x
-#     export y=""
-#     declare -p y   # Output: declare -x y=""
-#     unset z
-#     declare -p z   # Error code 1 and output: bash: declare: z: not found
-#
-# Returns true (0) if the variable is set, 1 if the variable is unset.
-mo::isVarSet() {
-    if declare -p "$1" &> /dev/null && [[ -v "$1" ]]; then
-        return 0
-    fi
+# Bash 4.2 and newer support `test -v`. BASH_VERSION is always set, so the
+# test only fails where `-v` is not supported. This must not use `[[`;
+# otherwise Bash 3.2 fails to parse the file.
+if { test -v BASH_VERSION; } 2> /dev/null; then
+    # Internal: Determine if a variable is assigned, even if it is assigned an empty
+    # value.
+    #
+    # $1 - Variable name to check.
+    #
+    # Can not use logic like this in case invalid variable names are passed.
+    #     [[ "${!1-a}" == "${!1-b}" ]]
+    #
+    # Using logic like this gives false positives. Also, this is not supported on
+    # Bash 3.2 and the script parsing will error before any commands are executed.
+    #     [[ -v "$a" ]]
+    #
+    # Declaring a variable is not the same as assigning the variable.
+    #     export x
+    #     declare -p x   # Output: declare -x x
+    #                    # Bash 3.2 returns error code 1 and outputs:
+    #                    # bash: declare: x: not found
+    #     export y=""
+    #     declare -p y   # Output: declare -x y=""
+    #     unset z
+    #     declare -p z   # Error code 1 and output: bash: declare: z: not found
+    #
+    # Returns true (0) if the variable is set, 1 if the variable is unset.
+    #
+    # Bash 4.2 and newer.
+    mo::isVarSet() {
+        # Do not convert this to [[, otherwise Bash 3.2 will fail to parse the
+        # script.
+        if declare -p "$1" &> /dev/null && test -v "$1"; then
+            return 0
+        fi
 
-    return 1
-}
+        return 1
+    }
+else
+    # Internal: Determine if a variable is assigned, even if it is assigned an
+    # empty value. See the version above.
+    #
+    # $1 - Variable name to check.
+    #
+    # Returns true (0) if the variable is set, 1 if the variable is unset.
+    #
+    # Bash 3.2 to 4.1, which do not support `test -v`.
+    mo::isVarSet() {
+        # If the variable is exported and not assigned, declare -p will error.
+        if declare -p "$1" &> /dev/null; then
+            return 0
+        fi
+
+        return 1
+    }
+fi
 
 
 # Internal: Determine if a value is considered truthy.
@@ -1056,23 +1228,26 @@ mo::isTruthy() {
 }
 
 
-# Internal: Convert token list to values
+# Internal: Combine the command tokens (PAREN, BRACE) in a token list
 #
-# $1 - Destination variable name
-# $2-@ - Tokens to convert
+# $1 - Destination variable name, receives an array
+# $2-@ - Tokens to combine, as type and name/value pairs
+#
+# Parenthesis are evaluated, concatenated, and become a NAME. Braces are
+# evaluated, concatenated, and become a VALUE. The result only has NAME and
+# VALUE tokens.
 #
 # Sample call:
 #
-#     mo::evaluate dest NAME username VALUE abc123 PAREN 2
+#     mo::evaluateCommandTokens dest VALUE "URL." NAME . PAREN 2
+#     # dest is now (NAME "URL.a") when the current value is "a"
 #
 # Returns nothing.
-mo::evaluate() {
-    local moTarget moStack moValue moType moIndex moCombined moResult
+mo::evaluateCommandTokens() {
+    local moTarget moStack moValue moType moIndex moCombined
 
     moTarget=$1
     shift
-
-    #: Phase 1 - remove all command tokens (PAREN, BRACE)
     moStack=()
 
     while [[ $# -gt 0 ]]; do
@@ -1098,6 +1273,29 @@ mo::evaluate() {
 
         shift 2
     done
+
+    local "$moTarget" && mo::indirectArray "$moTarget" ${moStack[@]+"${moStack[@]}"}
+}
+
+
+# Internal: Convert token list to values
+#
+# $1 - Destination variable name
+# $2-@ - Tokens to convert
+#
+# Sample call:
+#
+#     mo::evaluate dest NAME username VALUE abc123 PAREN 2
+#
+# Returns nothing.
+mo::evaluate() {
+    local moTarget moStack moResult
+
+    moTarget=$1
+    shift
+
+    #: Phase 1 - remove all command tokens (PAREN, BRACE)
+    mo::evaluateCommandTokens moStack ${@+"$@"}
 
     #: Phase 2 - check if this is a function or if we should just concatenate values
     if [[ "${moStack[0]:-}" == "NAME" ]] && mo::isFunction "${moStack[1]}"; then
@@ -1202,16 +1400,26 @@ mo::evaluateKey() {
 #
 # Returns nothing.
 mo::evaluateVariable() {
-    local moResult moArg moNameParts
+    local moResult moArg moNameParts moName moIndex
 
     moArg=$2
     moResult=""
     mo::findVariableName moNameParts "$moArg"
     mo::debug "Evaluate variable ($moArg, $MO_CURRENT): ${moNameParts[*]}"
 
-    if [[ -z "${moNameParts[1]}" ]]; then
+    moName=${moArg:-$MO_CURRENT}
+
+    if [[ "$moName" == *.* ]] && [[ -z "${moName#*.}" ]]; then
+        #: A name with an empty index, such as "URL.", is unset. It is not
+        #: the whole array.
+        if [[ -n "${MO_FAIL_ON_UNSET-}" ]]; then
+            mo::error "Environment variable not set: $moName"
+        fi
+    elif [[ -z "${moNameParts[1]}" ]]; then
         if mo::isArray "${moNameParts[0]}"; then
-            eval mo::join moResult "," "\${${moNameParts[0]}[@]}"
+            #: Quote the elements so they are not split on spaces. The "+"
+            #: form works for empty arrays with "set -u" on older Bash.
+            eval "mo::join moResult \",\" \${${moNameParts[0]}[@]+\"\${${moNameParts[0]}[@]}\"}"
         else
             if mo::isVarSet "${moNameParts[0]}"; then
                 moResult=${moNameParts[0]}
@@ -1222,7 +1430,21 @@ mo::evaluateVariable() {
         fi
     else
         if mo::isArray "${moNameParts[0]}"; then
-            eval "set +u;moResult=\"\${${moNameParts[0]}[${moNameParts[1]%%.*}]}\""
+            #: Use the whole index when it exists, so keys of associative
+            #: arrays may have dots. Otherwise, only use the part before the
+            #: first dot, as previous versions did.
+            moIndex=${moNameParts[1]}
+
+            if ! mo::isArrayIndexValid "${moNameParts[0]}" "$moIndex"; then
+                moIndex=${moIndex%%.*}
+            fi
+
+            #: Only existing elements are read, and the index is passed to
+            #: eval as a variable reference, so text from the template is
+            #: never run as code. A missing element is an empty string.
+            if mo::isArrayIndexValid "${moNameParts[0]}" "$moIndex"; then
+                eval "moResult=\"\${${moNameParts[0]}[\$moIndex]}\""
+            fi
         else
             mo::error "Unable to index a scalar as an array: $moArg"
         fi
@@ -1294,7 +1516,7 @@ mo::findVariableName() {
 #
 # $1    - Variable name to receive the joined content
 # $2    - Joiner
-# $3-@ - Elements to join
+# $3-@ - Elements to join, may be none
 #
 # Returns nothing.
 mo::join() {
@@ -1302,8 +1524,13 @@ mo::join() {
 
     target=$1
     joiner=$2
-    result=$3
-    shift 3
+    result=${3-}
+    shift 2
+
+    #: The first element is already in the result.
+    if [[ $# -gt 0 ]]; then
+        shift
+    fi
 
     for part in "$@"; do
         result="$result$joiner$part"
@@ -1438,7 +1665,8 @@ mo::standaloneProcess() {
     mo::escape moTemp "$MO_PARSED"
     mo::debug "$moTemp"
 
-    while [[ "${MO_PARSED:$moI:1}" == " " || "${MO_PARSED:$moI:1}" == $'\t' ]]; do
+    # Mac appears to allow getting characters from before the start of the string
+    while [[ "$moI" -ge 0 ]] && [[ "${MO_PARSED:$moI:1}" == " " || "${MO_PARSED:$moI:1}" == $'\t' ]]; do
         moI=$((moI - 1))
     done
 
@@ -1538,15 +1766,26 @@ mo::escape() {
 # removes the content + the end tag from MO_UNPARSED. This can change the
 # delimiters, adjusting MO_OPEN_DELIMITER and MO_CLOSE_DELIMITER.
 #
+# Fails when a closing tag does not match the section, or when the template
+# ends before every section is closed.
+#
 # $1 - Destination variable name
 # $2 - Token string to match for a closing tag
+# $3 - The opening tag as written, such as {{#name}}, for error messages
+# $4 - Template text starting at the opening tag, for error messages
 #
 # Returns nothing.
 mo::getContentUntilClose() {
-    local moChunk moResult moTemp moTokensString moTokens moTarget moTagStack moResultTemp
+    local moChunk moResult moTemp moTokensString moTokens moTarget moTagStack moResultTemp moTagOpen moTagName moTagNear moNear moName moMessage moI
 
     moTarget=$1
+    #: The open sections, innermost first: their tokens, the opening tag, the
+    #: name as written and the template text starting at the opening tag.
     moTagStack=("$2")
+    moTagOpen=("$3")
+    moTagName=("${3:${#MO_OPEN_DELIMITER} + 1}")
+    moTagName=("${moTagName[0]:0:${#moTagName[0]} - ${#MO_CLOSE_DELIMITER}}")
+    moTagNear=("$4")
     mo::debug "Get content until close tag: ${moTagStack[0]}"
     moResult=""
 
@@ -1563,24 +1802,20 @@ mo::getContentUntilClose() {
             mo::debug "First character within tag: ${MO_UNPARSED:0:1}"
 
             case "$MO_UNPARSED" in
-                '#'*)
+                '#'* | '^'*)
                     #: Increase block
-                    moResultTemp="$moResultTemp${MO_UNPARSED:0:1}"
+                    moNear="$moResultTemp${MO_UNPARSED:0:40}"
+                    moChunk=${MO_UNPARSED:0:1}
+                    moResultTemp="$moResultTemp$moChunk"
                     MO_UNPARSED=${MO_UNPARSED:1}
                     mo::getContentTrim moTemp
                     mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
                     moResultTemp="$moResultTemp${moTemp[0]}"
+                    mo::trimWhitespace moName "${moTemp[0]%"$MO_CLOSE_DELIMITER"}"
                     moTagStack=("${moTemp[1]}" "${moTagStack[@]}")
-                    ;;
-
-                '^'*)
-                    #: Increase block
-                    moResultTemp="$moResultTemp${MO_UNPARSED:0:1}"
-                    MO_UNPARSED=${MO_UNPARSED:1}
-                    mo::getContentTrim moTemp
-                    mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
-                    moResultTemp="$moResultTemp${moTemp[0]}"
-                    moTagStack=("${moTemp[1]}" "${moTagStack[@]}")
+                    moTagOpen=("$MO_OPEN_DELIMITER$moChunk$moName$MO_CLOSE_DELIMITER" "${moTagOpen[@]}")
+                    moTagName=("$moName" "${moTagName[@]}")
+                    moTagNear=("$moNear" "${moTagNear[@]}")
                     ;;
 
                 '>'*)
@@ -1598,17 +1833,20 @@ mo::getContentUntilClose() {
                     MO_UNPARSED=${MO_UNPARSED:1}
                     mo::getContentTrim moTemp
                     mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
-                    
+
                     if [[ "${moTagStack[0]}" == "${moTemp[1]}" ]]; then
                         moResultTemp="$moResultTemp${moTemp[0]}"
                         moTagStack=("${moTagStack[@]:1}")
+                        moTagOpen=("${moTagOpen[@]:1}")
+                        moTagName=("${moTagName[@]:1}")
+                        moTagNear=("${moTagNear[@]:1}")
 
                         if [[ "${#moTagStack[@]}" -eq 0 ]]; then
                             #: Erase all portions of the close tag
                             moResultTemp=""
                         fi
                     else
-                        mo::errorNear "Unbalanced closing tag, expected: ${moTagStack[0]}" "${moTemp[0]}${MO_UNPARSED}"
+                        mo::errorNear "Unbalanced closing tag, expected: $MO_OPEN_DELIMITER/${moTagName[0]}$MO_CLOSE_DELIMITER" "$moResultTemp${moTemp[0]}${MO_UNPARSED:0:40}"
                     fi
                     ;;
 
@@ -1645,6 +1883,24 @@ mo::getContentUntilClose() {
         fi
     done
 
+    if [[ "${#moTagStack[@]}" -gt 0 ]]; then
+        #: The template ended inside a section. Name the innermost one and
+        #: point at it; list the sections it is in that are also open.
+        moMessage="Unclosed section: ${moTagOpen[0]}"
+
+        if [[ "${#moTagOpen[@]}" -gt 1 ]]; then
+            moMessage="$moMessage (inside unclosed ${moTagOpen[1]}"
+
+            for ((moI = 2; moI < ${#moTagOpen[@]}; moI++)); do
+                moMessage="$moMessage, ${moTagOpen[moI]}"
+            done
+
+            moMessage="$moMessage)"
+        fi
+
+        mo::errorNear "$moMessage" "${moTagNear[0]}"
+    fi
+
     MO_STANDALONE_CONTENT="$MO_STANDALONE_CONTENT$moResult"
 
     if mo::standaloneCheck; then
@@ -1656,6 +1912,24 @@ mo::getContentUntilClose() {
     fi
 
     local "$moTarget" && mo::indirect "$moTarget" "$moResult"
+}
+
+
+# Internal: Remove whitespace from the start and end of a string
+#
+# $1 - Destination variable
+# $2 - The string to trim
+#
+# Returns nothing.
+mo::trimWhitespace() {
+    local moResult moSpace
+
+    moResult=$2
+    moSpace=$' \t\r\n'
+    moResult=${moResult#"${moResult%%[!"$moSpace"]*}"}
+    moResult=${moResult%"${moResult##*[!"$moSpace"]}"}
+
+    local "$1" && mo::indirect "$1" "$moResult"
 }
 
 
@@ -1730,7 +2004,9 @@ mo::getContentDelimiter() {
     local moResult moTemp moOpen moClose
 
     mo::debug "Getting content for delimiter"
-    moResult=""
+    #: Skip the "=", as mo::parseDelimiter does
+    moResult=${MO_UNPARSED:0:1}
+    MO_UNPARSED=${MO_UNPARSED:1}
     mo::getContentTrim moTemp
     moResult="$moResult$moTemp"
     mo::chomp moOpen "$MO_UNPARSED"
@@ -1741,8 +2017,15 @@ mo::getContentDelimiter() {
     mo::chomp moClose "${MO_UNPARSED%%="$MO_CLOSE_DELIMITER"*}"
     MO_UNPARSED="${MO_UNPARSED:${#moClose}}"
     moResult="$moResult$moClose"
-    mo::getContentTrim moTemp
+    #: Keep everything up to and including "=" and the old close delimiter
+    moTemp=${MO_UNPARSED%%="$MO_CLOSE_DELIMITER"*}
+
+    if [[ "$moTemp" != "$MO_UNPARSED" ]]; then
+        moTemp="$moTemp=$MO_CLOSE_DELIMITER"
+    fi
+
     moResult="$moResult$moTemp"
+    MO_UNPARSED=${MO_UNPARSED:${#moTemp}}
     MO_OPEN_DELIMITER="$moOpen"
     MO_CLOSE_DELIMITER="$moClose"
 
@@ -1986,12 +2269,17 @@ mo::tokenizeTagContentsSingleQuote() {
 }
 
 
-# Save the original command's path for usage later
-MO_ORIGINAL_COMMAND="$(cd "${BASH_SOURCE[0]%/*}" || exit 1; pwd)/${BASH_SOURCE[0]##*/}"
-MO_VERSION="3.0.7"
-
-# If sourced, load all functions.
-# If executed, perform the actions as expected.
-if [[ "$0" == "${BASH_SOURCE[0]}" ]] || [[ -z "${BASH_SOURCE[0]}" ]]; then
-    mo "$@"
+# The full path of the file that defined these functions, which holds the
+# --help message. Works when the file is in the current directory too
+# (BASH_SOURCE[0] is then a name without a slash).
+if [[ "${BASH_SOURCE[0]}" == */* ]]; then
+    MO_ORIGINAL_COMMAND="$(cd "${BASH_SOURCE[0]%/*}/" && pwd)/${BASH_SOURCE[0]##*/}"
+else
+    MO_ORIGINAL_COMMAND="$PWD/${BASH_SOURCE[0]}"
 fi
+
+MO_VERSION="4.1.1"
+
+# --- bpm bundle: end of bundled libraries ---
+
+sourced::isSourced || mo "$@"
