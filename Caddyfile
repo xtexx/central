@@ -157,8 +157,10 @@ http://blog.xtexx.eu.org {
 	bind unix/{$UDS_DIR:.}/xtexblog{$UDS_SUFFIX:.sock}|0777
 
 	root * {$BLOG_DIR:blog}
-	try_files {path} {path}.html {path}/ =404
-	file_server
+	try_files {path} {path}.html {path}/ {path}/index.html =404
+	file_server {
+		index index.html
+	}
 
 	header Server xtex-blog
 	import httpsec
@@ -178,7 +180,8 @@ http://blog.xtexx.eu.org {
 	handle_errors {
 		@404 expression `{err.status_code} == 404`
 		handle @404 {
-			try_files 404.html
+			rewrite * /404.html
+			file_server
 		}
 	}
 
@@ -219,6 +222,6 @@ http://dist.xtexx.eu.org {
 			font-src 'self';
 			img-src 'self';
 			"
-	
+
 	header Cache-Control max-age=1800
 }
